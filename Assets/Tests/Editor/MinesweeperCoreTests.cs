@@ -245,5 +245,186 @@ namespace Minesweeper.Tests
             Assert.AreEqual(0, scores.IntermediateScores.Count);
             Assert.AreEqual(0, scores.ExpertScores.Count);
         }
+
+        [Test]
+        public void TestCannotFlagRevealedCell()
+        {
+            var board = new MinesweeperBoard(5, 5, 1);
+            board.GetCell(4, 4).IsMine = true;
+            board.CalculateAdjacentMines();
+
+            board.Reveal(0, 0);
+            Assert.AreEqual(CellState.Revealed, board.GetCell(0, 0).State);
+
+            var toggled = board.ToggleFlag(0, 0);
+            Assert.IsNotNull(toggled);
+            Assert.AreEqual(CellState.Revealed, board.GetCell(0, 0).State);
+        }
+
+        [Test]
+        public void TestChording_InsufficientFlagsDoesNothing()
+        {
+            var board = new MinesweeperBoard(3, 3, 2);
+            board.GetCell(0, 0).IsMine = true;
+            board.GetCell(0, 1).IsMine = true;
+            board.CalculateAdjacentMines();
+
+            board.Reveal(1, 1);
+            board.ToggleFlag(0, 0); // только 1 флаг из 2 нужных
+
+            var chordResult = board.Chord(1, 1);
+            Assert.IsFalse(chordResult.IsMineDetonated);
+            Assert.AreEqual(0, chordResult.RevealedCells.Count);
+        }
+
+        [Test]
+        public void TestChording_WrongFlagTriggersDefeat()
+        {
+            var board = new MinesweeperBoard(3, 3, 1);
+            board.GetCell(0, 0).IsMine = true;
+            board.CalculateAdjacentMines();
+
+            board.Reveal(1, 1);
+            board.ToggleFlag(0, 1); // неверный флаг
+
+            var chordResult = board.Chord(1, 1);
+            Assert.IsTrue(chordResult.IsMineDetonated);
+            Assert.AreEqual(CellState.Exploded, board.GetCell(0, 0).State);
+        }
+
+        [Test]
+        public void TestHighScoreEntryDateAndTimeFields()
+        {
+            var entry = new HighScoreEntry("TEST_USER", 12.34f, "29.11.2026", 99.0f, 3.5f, "22:45");
+            Assert.AreEqual("TEST_USER", entry.PlayerName);
+            Assert.AreEqual(12.34f, entry.TimeSeconds);
+            Assert.AreEqual("29.11.2026", entry.Date);
+            Assert.AreEqual("22:45", entry.TimeOfDay);
+        }
+
+        [Test]
+        public void TestSavedGameStateSerializationRoundTrip()
+        {
+            var board = new MinesweeperBoard(9, 9, 10);
+            board.GetCell(1, 0).IsMine = true;
+            board.CalculateAdjacentMines();
+            board.Reveal(0, 0);
+            board.ToggleFlag(1, 0);
+
+            var state = SavedGameState.Capture(board, DifficultyLevel.Beginner, 42.5f);
+            string json = UnityEngine.JsonUtility.ToJson(state);
+            var restored = UnityEngine.JsonUtility.FromJson<SavedGameState>(json);
+
+            Assert.IsNotNull(restored);
+            Assert.AreEqual(DifficultyLevel.Beginner, restored.Difficulty);
+            Assert.AreEqual(9, restored.Width);
+            Assert.AreEqual(9, restored.Height);
+            Assert.AreEqual(10, restored.TotalMines);
+            Assert.AreEqual(1, restored.FlagsCount);
+            Assert.AreEqual(42.5f, restored.ElapsedTime);
+            Assert.AreEqual(81, restored.Cells.Count);
+        }
+
+        [Test]
+        public void TestRevealOutOfBoundsDoesNotCrash()
+        {
+            var board = new MinesweeperBoard(9, 9, 10);
+            var res1 = board.Reveal(-1, -1);
+            var res2 = board.Reveal(99, 99);
+            Assert.IsFalse(res1.IsMineDetonated);
+            Assert.AreEqual(0, res1.RevealedCells.Count);
+            Assert.IsFalse(res2.IsMineDetonated);
+            Assert.AreEqual(0, res2.RevealedCells.Count);
+        }
+
+        [Test]
+        public void TestToggleFlagOutOfBoundsDoesNotCrash()
+        {
+            var board = new MinesweeperBoard(9, 9, 10);
+            board.ToggleFlag(-1, 0);
+            board.ToggleFlag(9, 9);
+            Assert.AreEqual(0, board.FlagsCount);
+        }
+
+        [Test]
+        public void TestChordOnUnrevealedCellDoesNothing()
+        {
+            var board = new MinesweeperBoard(3, 3, 1);
+            board.GetCell(0, 0).IsMine = true;
+            board.CalculateAdjacentMines();
+
+            var res = board.Chord(1, 1); // (1,1) ещё не открыта
+            Assert.IsFalse(res.IsMineDetonated);
+            Assert.AreEqual(0, res.RevealedCells.Count);
+        }
+
+        [Test]
+        public void TestChordOnZeroAdjacentCellDoesNothing()
+        {
+            var board = new MinesweeperBoard(5, 5, 1);
+            board.GetCell(4, 4).IsMine = true;
+            board.CalculateAdjacentMines();
+            board.Reveal(0, 0);
+
+            var res = board.Chord(0, 0); // AdjacentMines == 0
+            Assert.IsFalse(res.IsMineDetonated);
+            Assert.AreEqual(0, res.RevealedCells.Count);
+        }
+
+        [Test]
+        public void TestRevealedSafeCountIncrementsAccurately()
+        {
+            var board = new MinesweeperBoard(3, 3, 1);
+            board.GetCell(0, 0).IsMine = true;
+            board.CalculateAdjacentMines();
+
+            Assert.AreEqual(0, board.RevealedSafeCount);
+            board.Reveal(1, 1);
+            Assert.AreEqual(1, board.RevealedSafeCount);
+            board.Reveal(1, 1); // повторное открытие той же клетки не увеличивает счётчик
+            Assert.AreEqual(1, board.RevealedSafeCount);
+        }
+
+        [Test]
+        public void TestHighScoresTop5Eviction()
+        {
+            var scores = HighScoresData.CreateDefault();
+            float slowest = scores.BeginnerScores[4].TimeSeconds;
+
+            Assert.IsFalse(scores.IsEligibleForHighScore(DifficultyLevel.Beginner, slowest + 10f));
+            int rankSlow = scores.AddScore(DifficultyLevel.Beginner, new HighScoreEntry("SLOW", slowest + 10f, "29.11.2026"));
+            Assert.IsTrue(rankSlow <= 0);
+            Assert.AreEqual(5, scores.BeginnerScores.Count);
+        }
+
+        [Test]
+        public void TestGameSettingsDefaults()
+        {
+            var settings = new GameSettingsData();
+            Assert.IsTrue(settings.SoundVolume >= 0f && settings.SoundVolume <= 1f);
+            Assert.IsFalse(settings.IsMuted);
+        }
+
+        [Test]
+        public void TestSavedGameStatePreservesCellStates()
+        {
+            var board = new MinesweeperBoard(3, 3, 1);
+            board.GetCell(0, 0).IsMine = true;
+            board.CalculateAdjacentMines();
+            board.ToggleFlag(0, 0);
+            board.Reveal(2, 2);
+
+            var state = SavedGameState.Capture(board, DifficultyLevel.Beginner, 10f);
+            var flagged = state.Cells.Find(c => c.X == 0 && c.Y == 0);
+            var revealed = state.Cells.Find(c => c.X == 2 && c.Y == 2);
+
+            Assert.IsNotNull(flagged);
+            Assert.IsTrue(flagged.IsMine);
+            Assert.AreEqual(CellState.Flagged, (CellState)flagged.State);
+
+            Assert.IsNotNull(revealed);
+            Assert.IsFalse(revealed.IsMine);
+            Assert.AreEqual(CellState.Revealed, (CellState)revealed.State);
+        }
     }
 }

@@ -10,16 +10,18 @@ namespace Minesweeper.Storage
         public string PlayerName;
         public float TimeSeconds;
         public string Date;
+        public string TimeOfDay;
         public float Accuracy;
         public float Efficiency;
 
         public HighScoreEntry() { }
 
-        public HighScoreEntry(string name, float time, string date, float accuracy = 98.5f, float efficiency = 4.2f)
+        public HighScoreEntry(string name, float time, string date, float accuracy = 98.5f, float efficiency = 4.2f, string timeOfDay = "")
         {
             PlayerName = name;
             TimeSeconds = time;
             Date = date;
+            TimeOfDay = timeOfDay;
             Accuracy = accuracy;
             Efficiency = efficiency;
         }
@@ -41,7 +43,7 @@ namespace Minesweeper.Storage
 
         public void ResetToDefaults()
         {
-            string dateNow = DateTime.UtcNow.ToString("yyyy.MM.dd");
+            string dateNow = DateTime.Now.ToString("dd.MM.yyyy");
 
             BeginnerScores = new List<HighScoreEntry>
             {

@@ -254,7 +254,7 @@ namespace Minesweeper.UI
                 var diff = GameController.Instance != null && GameController.Instance.CurrentDifficulty != null
                     ? GameController.Instance.CurrentDifficulty.Level
                     : DifficultyLevel.Beginner;
-                _leaderboardsModal.Show(diff);
+                _leaderboardsModal.Show(DifficultyLevel.Beginner);
             }
         }
 

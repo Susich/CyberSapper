@@ -53,7 +53,7 @@ namespace Minesweeper.UI
 
         // Ширины столбцов в дизайн-единицах. Заголовок и строки используют один
         // и тот же набор, иначе колонки таблицы разъезжаются (issue: съехавшие столбцы).
-        private static readonly float[] ColumnWidths = { 34f, 381f, 100f, 104f, 130f };
+        private static readonly float[] ColumnWidths = { 34f, 495f, 100f, 0f, 130f };
         private const float RowPaddingX = 22f;
         private const float ColumnSpacing = 10f;
 
@@ -220,7 +220,7 @@ namespace Minesweeper.UI
                     _bestResultText.text = $"ВАШ ЛУЧШИЙ РЕЗУЛЬТАТ: {best.TimeSeconds:000.0}s   [РАНГ #1 — {best.PlayerName}]";
                     if (_bestStatsText != null)
                     {
-                        _bestStatsText.text = $"Точность: {best.Accuracy:F1}%    Операций: {GetOpenCellCount(_activeTab)}";
+                        _bestStatsText.text = $"Операций: {GetOpenCellCount(_activeTab)}";
                     }
                 }
                 else
@@ -250,6 +250,8 @@ namespace Minesweeper.UI
                         Mathf.RoundToInt(RowPaddingX * UI_SCALE),
                         Mathf.RoundToInt(RowPaddingX * UI_SCALE), 0, 0);
                     headerLayout.spacing = ColumnSpacing * UI_SCALE;
+                    headerLayout.childForceExpandWidth = false;
+                    headerLayout.childAlignment = TextAnchor.MiddleLeft;
                 }
 
                 // Суммарное содержимое должно укладываться в внутреннюю ширину панели 1018 px,
@@ -259,6 +261,12 @@ namespace Minesweeper.UI
                 for (int i = 0; i < header.childCount && i < ColumnWidths.Length; i++)
                 {
                     if (!(header.GetChild(i) is RectTransform column)) continue;
+
+                    if (i == 3)
+                    {
+                        column.gameObject.SetActive(false);
+                        continue;
+                    }
 
                     float width = ColumnWidths[i] * UI_SCALE;
                     column.sizeDelta = new Vector2(width, column.sizeDelta.y);
@@ -461,36 +469,7 @@ namespace Minesweeper.UI
             // 4. Эффективность (операций / сек) ---------------------------
             // Столбец эффективности (операций/сек) удалён (FR-027).
 
-            // 5. Точность -------------------------------------------------
-            var accCol = new GameObject("Accuracy", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            accCol.transform.SetParent(rowObj.transform, false);
-            accCol.GetComponent<RectTransform>().sizeDelta = new Vector2(ColumnWidths[3] * UI_SCALE, _rowHeight);
-            var accLe = accCol.GetComponent<LayoutElement>();
-            accLe.minWidth = ColumnWidths[3] * UI_SCALE; accLe.preferredWidth = ColumnWidths[3] * UI_SCALE;
-            accLe.minHeight = _rowHeight; accLe.preferredHeight = _rowHeight;
-            var accHlg = accCol.GetComponent<HorizontalLayoutGroup>();
-            accHlg.spacing = 6 * UI_SCALE;
-            accHlg.childAlignment = TextAnchor.MiddleLeft;
-            accHlg.childControlWidth = false;
-            accHlg.childControlHeight = false;
-            accHlg.childForceExpandWidth = false;
-
-            var accDot = new GameObject("Dot", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
-            accDot.transform.SetParent(accCol.transform, false);
-            accDot.GetComponent<RectTransform>().sizeDelta = new Vector2(8 * UI_SCALE, 8 * UI_SCALE);
-            var dotLe = accDot.GetComponent<LayoutElement>();
-            dotLe.minWidth = 8 * UI_SCALE; dotLe.preferredWidth = 8 * UI_SCALE;
-            dotLe.minHeight = 8 * UI_SCALE; dotLe.preferredHeight = 8 * UI_SCALE;
-            var dotImg = accDot.GetComponent<Image>();
-            dotImg.sprite = LoadAvatarSprite();
-            dotImg.color = entry.Accuracy >= 97f ? ColPrimaryContainer :
-                          entry.Accuracy >= 93f ? ColSecondary :
-                          new Color(148f / 255f, 163f / 255f, 184f / 255f);
-
-            var accTxt = CreateLabel(accCol.transform, $"{entry.Accuracy:F1}%", 88, ColPrimary);
-            accTxt.fontSize = 13 * UI_SCALE;
-            accTxt.fontStyle = FontStyles.Bold;
-            accTxt.alignment = TextAlignmentOptions.MidlineLeft;
+            // 5. Точность удалена.
 
             // 6. Дата -----------------------------------------------------
             var dateCol = new GameObject("Date", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
@@ -506,13 +485,15 @@ namespace Minesweeper.UI
             dateHlg.childControlHeight = false;
             dateHlg.childForceExpandHeight = false;
 
-            var dateTxt = CreateLabel(dateCol.transform, entry.Date, 130, new Color(203f / 255f, 213f / 255f, 225f / 255f));
+            string formattedDate = FormatDateDdMmYyyy(entry.Date);
+            var dateTxt = CreateLabel(dateCol.transform, formattedDate, 130, new Color(203f / 255f, 213f / 255f, 225f / 255f));
             dateTxt.fontSize = 12 * UI_SCALE;
             dateTxt.fontStyle = FontStyles.Normal;
             dateTxt.alignment = TextAlignmentOptions.MidlineLeft;
             dateTxt.rectTransform.sizeDelta = new Vector2(130 * UI_SCALE, 19 * UI_SCALE);
 
-            var timeOfDay = CreateLabel(dateCol.transform, $"{HashName(entry.PlayerName) % 24:00}:{HashName(entry.PlayerName + "t") % 60:00} UTC", 130, new Color(148f / 255f, 163f / 255f, 184f / 255f));
+            string timeText = string.IsNullOrEmpty(entry.TimeOfDay) ? "--:--" : entry.TimeOfDay;
+            var timeOfDay = CreateLabel(dateCol.transform, timeText, 130, new Color(148f / 255f, 163f / 255f, 184f / 255f));
             timeOfDay.fontSize = 9 * UI_SCALE;
             timeOfDay.fontStyle = FontStyles.Normal;
             timeOfDay.alignment = TextAlignmentOptions.MidlineLeft;
@@ -558,6 +539,21 @@ namespace Minesweeper.UI
                 GameController.Instance.SaveMgr.SaveHighScores(GameController.Instance.HighScores);
                 PopulateTable();
             }
+        }
+
+        private static string FormatDateDdMmYyyy(string rawDate)
+        {
+            if (string.IsNullOrEmpty(rawDate)) return string.Empty;
+            if (System.DateTime.TryParseExact(
+                rawDate,
+                "yyyy.MM.dd",
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None,
+                out var parsed))
+            {
+                return parsed.ToString("dd.MM.yyyy");
+            }
+            return rawDate;
         }
     }
 }

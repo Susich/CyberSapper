@@ -547,9 +547,10 @@ namespace Minesweeper.Core
             var entry = new HighScoreEntry(
                 playerName,
                 (float)Math.Round(ElapsedTime, 2),
-                DateTime.UtcNow.ToString("yyyy.MM.dd"),
+                DateTime.Now.ToString("dd.MM.yyyy"),
                 (float)Math.Round(CalculateAccuracy(), 1),
-                CalculateEfficiency()
+                CalculateEfficiency(),
+                DateTime.Now.ToString("HH:mm")
             );
 
             int rank = _highScores.AddScore(CurrentDifficulty.Level, entry);

@@ -426,5 +426,95 @@ namespace Minesweeper.Tests
             Assert.IsFalse(revealed.IsMine);
             Assert.AreEqual(CellState.Revealed, (CellState)revealed.State);
         }
+
+        private static MinesweeperBoard CreateGeneratedBoard(int width, int height, params (int x, int y)[] mines)
+        {
+            var grid = new CellData[width, height];
+            for (int x = 0; x < width; x++)
+            {
+                for (int y = 0; y < height; y++)
+                {
+                    grid[x, y] = new CellData(x, y);
+                }
+            }
+            foreach (var (mx, my) in mines)
+            {
+                grid[mx, my].IsMine = true;
+            }
+
+            var board = new MinesweeperBoard(width, height, mines.Length);
+            board.RestoreState(width, height, mines.Length, 0, 0, grid);
+            board.CalculateAdjacentMines();
+            return board;
+        }
+
+        [Test]
+        public void TestFindHintCell_ReturnsNullBeforeGeneration()
+        {
+            var board = new MinesweeperBoard(9, 9, 10);
+            Assert.IsFalse(board.IsGenerated);
+            Assert.IsNull(board.FindHintCell());
+        }
+
+        [Test]
+        public void TestFindHintCell_PrefersFrontierSafeCell()
+        {
+            // Поле 4x4 с миной в (3, 3). Открываем только (2, 2) с числом 1.
+            // Клетка (0, 0) закрыта и безопасна, но подсказка должна выбрать соседа открытой (2, 2).
+            var board = CreateGeneratedBoard(4, 4, (3, 3));
+            board.Reveal(2, 2);
+
+            var hint = board.FindHintCell();
+            Assert.IsNotNull(hint);
+            Assert.IsFalse(hint.IsMine);
+            Assert.AreEqual(CellState.Closed, hint.State);
+            Assert.IsTrue(Math.Abs(hint.X - 2) <= 1 && Math.Abs(hint.Y - 2) <= 1,
+                $"Expected frontier cell adjacent to (2,2), got ({hint.X},{hint.Y})");
+        }
+
+        [Test]
+        public void TestFindHintCell_FallsBackToAnyClosedSafeCell()
+        {
+            var board = CreateGeneratedBoard(3, 3, (2, 2));
+
+            var hint = board.FindHintCell();
+            Assert.IsNotNull(hint);
+            Assert.IsFalse(hint.IsMine);
+            Assert.AreEqual(CellState.Closed, hint.State);
+        }
+
+        [Test]
+        public void TestFindHintCell_ExcludesPreviousHintWhenAlternativeExists()
+        {
+            var board = CreateGeneratedBoard(3, 3, (2, 2));
+
+            var first = board.FindHintCell();
+            var second = board.FindHintCell(first);
+
+            Assert.IsNotNull(first);
+            Assert.IsNotNull(second);
+            Assert.IsFalse(second.IsMine);
+            Assert.AreNotSame(first, second);
+        }
+
+        [Test]
+        public void TestFindHintCell_FallsBackToMisflaggedSafeCellWhenNoClosedSafeCells()
+        {
+            // Поле 2x2 с миной в (1, 1); (0, 0) и (0, 1) открыты, безопасная (1, 0) ошибочно помечена флагом.
+            var board = CreateGeneratedBoard(2, 2, (1, 1));
+            board.Reveal(0, 0);
+            board.Reveal(0, 1);
+            board.ToggleFlag(1, 0);
+
+            var hint = board.FindHintCell();
+            Assert.IsNotNull(hint);
+            Assert.AreEqual(1, hint.X);
+            Assert.AreEqual(0, hint.Y);
+            Assert.AreEqual(CellState.Flagged, hint.State);
+
+            // Если это единственная безопасная клетка, повторный вызов с exclude возвращает её же.
+            var fallback = board.FindHintCell(hint);
+            Assert.AreSame(hint, fallback);
+        }
     }
 }

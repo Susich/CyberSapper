@@ -359,6 +359,75 @@ namespace Minesweeper.Core
             }
         }
 
+        /// <summary>
+        /// Находит безопасную ячейку для подсказки с учётом приоритетов:
+        /// 1) закрытая безопасная рядом с открытой цифрой;
+        /// 2) любая закрытая безопасная ячейка;
+        /// 3) ошибочно отмеченная флагом безопасная ячейка.
+        /// </summary>
+        public CellData FindHintCell(CellData excludeCell = null)
+        {
+            if (!IsGenerated) return null;
+
+            CellData fallbackExcluded = null;
+
+            // Приоритет 1: закрытая безопасная ячейка рядом с открытым числом
+            for (int x = 0; x < Width; x++)
+            {
+                for (int y = 0; y < Height; y++)
+                {
+                    var cell = _grid[x, y];
+                    if (cell.State == CellState.Revealed && cell.AdjacentMines > 0)
+                    {
+                        foreach (var neighbor in GetNeighbors(x, y))
+                        {
+                            if (neighbor.State == CellState.Closed && !neighbor.IsMine)
+                            {
+                                if (neighbor != excludeCell)
+                                    return neighbor;
+                                if (fallbackExcluded == null)
+                                    fallbackExcluded = neighbor;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Приоритет 2: любая закрытая безопасная ячейка на поле
+            for (int x = 0; x < Width; x++)
+            {
+                for (int y = 0; y < Height; y++)
+                {
+                    var cell = _grid[x, y];
+                    if (cell.State == CellState.Closed && !cell.IsMine)
+                    {
+                        if (cell != excludeCell)
+                            return cell;
+                        if (fallbackExcluded == null)
+                            fallbackExcluded = cell;
+                    }
+                }
+            }
+
+            // Приоритет 3: ошибочно отмеченная флагом безопасная ячейка
+            for (int x = 0; x < Width; x++)
+            {
+                for (int y = 0; y < Height; y++)
+                {
+                    var cell = _grid[x, y];
+                    if (cell.State == CellState.Flagged && !cell.IsMine)
+                    {
+                        if (cell != excludeCell)
+                            return cell;
+                        if (fallbackExcluded == null)
+                            fallbackExcluded = cell;
+                    }
+                }
+            }
+
+            return fallbackExcluded;
+        }
+
         // Для восстановления сохранённого состояния (FR-037)
         public void RestoreState(int width, int height, int mines, int flagsCount, int revealedCount, CellData[,] grid)
         {

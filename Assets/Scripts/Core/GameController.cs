@@ -33,6 +33,7 @@ namespace Minesweeper.Core
         // Статистика текущего раунда
         public int TotalClicks { get; private set; } = 0;
         public int TotalSafeClicks { get; private set; } = 0;
+        public int HintsUsed { get; private set; } = 0;
         public CellData LastDetonatedCell { get; private set; }
 
         private SaveManager _saveManager;
@@ -40,6 +41,7 @@ namespace Minesweeper.Core
         private HighScoresData _highScores;
         private int _lastTickedSecond = -1;
         private bool _isMouseDownOnBoard = false;
+        private CellData _activeHintCell;
 
         public bool IsMouseDownOnBoard => _isMouseDownOnBoard;
         public SaveManager SaveMgr => _saveManager;
@@ -108,7 +110,13 @@ namespace Minesweeper.Core
             // Горячая клавиша переключения полноэкранного режима (F11)
             if (CheckFullscreenPressed())
             {
-                Screen.fullScreen = !Screen.fullScreen;
+                Minesweeper.UI.WindowSizeGuard.ToggleFullscreen();
+            }
+
+            // Горячая клавиша подсказки (H)
+            if (CheckHintHotkey())
+            {
+                GiveHint();
             }
         }
 
@@ -152,65 +160,64 @@ namespace Minesweeper.Core
             }
         }
 
+        private bool CheckHintHotkey()
+        {
+            if (UnityEngine.EventSystems.EventSystem.current != null &&
+                UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject != null &&
+                UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject.GetComponent<TMPro.TMP_InputField>() != null)
+            {
+                return false;
+            }
+
+#if ENABLE_INPUT_SYSTEM
+            if (Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame)
+                return true;
+#endif
+            try
+            {
+                return Input.GetKeyDown(KeyCode.H);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public void GiveHint()
         {
-            if (Status != GameStatus.InProgress || Board == null) return;
+            if (Status != GameStatus.InProgress || Board == null || !Board.IsGenerated) return;
 
-            // Ищем безопасную неоткрытую ячейку (предпочтительно рядом с открытыми)
-            CellData candidate = null;
+            CellData exclude = (_activeHintCell != null &&
+                                (_activeHintCell.State == CellState.Closed || _activeHintCell.State == CellState.Flagged) &&
+                                !_activeHintCell.IsMine)
+                ? _activeHintCell
+                : null;
 
-            // Первый проход: неоткрытые безопасные ячейки рядом с открытыми числами
-            for (int x = 0; x < Board.Width; x++)
+            var candidate = Board.FindHintCell(exclude);
+            if (candidate == null) return;
+
+            if (candidate == _activeHintCell)
             {
-                for (int y = 0; y < Board.Height; y++)
-                {
-                    var cell = Board.GetCell(x, y);
-                    if (cell.State == CellState.Revealed && cell.AdjacentMines > 0)
-                    {
-                        foreach (var n in Board.GetNeighbors(x, y))
-                        {
-                            if (n.State == CellState.Closed && !n.IsMine)
-                            {
-                                candidate = n;
-                                break;
-                            }
-                        }
-                    }
-                    if (candidate != null) break;
-                }
-                if (candidate != null) break;
-            }
-
-            // Запасной вариант: любая закрытая безопасная ячейка
-            if (candidate == null)
-            {
-                for (int x = 0; x < Board.Width; x++)
-                {
-                    for (int y = 0; y < Board.Height; y++)
-                    {
-                        var cell = Board.GetCell(x, y);
-                        if (cell.State == CellState.Closed && !cell.IsMine)
-                        {
-                            candidate = cell;
-                            break;
-                        }
-                    }
-                    if (candidate != null) break;
-                }
-            }
-
-            if (candidate != null)
-            {
-                // Штраф +5 секунд согласно GDD 9.2
-                ElapsedTime = Mathf.Min(ElapsedTime + 5f, 999f);
-                OnTimerChanged?.Invoke(ElapsedSeconds);
-
                 OnHintGiven?.Invoke(candidate);
-
                 if (AudioManager.Instance != null)
                 {
-                    AudioManager.Instance.Play(SoundType.Click);
+                    AudioManager.Instance.Play(SoundType.Hint);
                 }
+                return;
+            }
+
+            _activeHintCell = candidate;
+            HintsUsed++;
+
+            // Штраф +5 секунд согласно GDD 9.2
+            ElapsedTime = Mathf.Min(ElapsedTime + 5f, 999f);
+            OnTimerChanged?.Invoke(ElapsedSeconds);
+
+            OnHintGiven?.Invoke(candidate);
+
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.Play(SoundType.Hint);
             }
         }
 
@@ -243,7 +250,9 @@ namespace Minesweeper.Core
             _lastTickedSecond = 0;
             TotalClicks = 0;
             TotalSafeClicks = 0;
+            HintsUsed = 0;
             LastDetonatedCell = null;
+            _activeHintCell = null;
             _isMouseDownOnBoard = false;
 
             Status = GameStatus.WaitingForStart;
@@ -325,6 +334,11 @@ namespace Minesweeper.Core
 
         private void ProcessRevealResult(RevealResult result)
         {
+            if (_activeHintCell != null && _activeHintCell.State != CellState.Closed && _activeHintCell.State != CellState.Flagged)
+            {
+                _activeHintCell = null;
+            }
+
             if (result.RevealedCells != null && result.RevealedCells.Count > 0)
             {
                 if (result.IsMineDetonated)
@@ -470,6 +484,8 @@ namespace Minesweeper.Core
 
             ElapsedTime = session.ElapsedTime;
             _lastTickedSecond = ElapsedSeconds;
+            HintsUsed = 0;
+            _activeHintCell = null;
 
             // Восстановленная игра начинается в состоянии Paused до действия игрока (FR-037)
             Status = GameStatus.Paused;

@@ -39,6 +39,7 @@ namespace Minesweeper.UI
         public TMPro.TMP_FontAsset FontAsset;
 
         private CellView[,] _cellViews;
+        private CellView _lastHintedCell;
         private int _currentWidth = 0;
         private int _currentHeight = 0;
 
@@ -47,6 +48,7 @@ namespace Minesweeper.UI
             if (GameController.Instance != null)
             {
                 GameController.Instance.OnGameInitialized += OnGameInitialized;
+                GameController.Instance.OnBoardReset += OnBoardReset;
                 GameController.Instance.OnCellUpdated += OnCellUpdated;
                 GameController.Instance.OnMultipleCellsUpdated += OnMultipleCellsUpdated;
                 GameController.Instance.OnDetonated += OnDetonated;
@@ -64,6 +66,7 @@ namespace Minesweeper.UI
             if (GameController.Instance != null)
             {
                 GameController.Instance.OnGameInitialized -= OnGameInitialized;
+                GameController.Instance.OnBoardReset -= OnBoardReset;
                 GameController.Instance.OnCellUpdated -= OnCellUpdated;
                 GameController.Instance.OnMultipleCellsUpdated -= OnMultipleCellsUpdated;
                 GameController.Instance.OnDetonated -= OnDetonated;
@@ -71,11 +74,26 @@ namespace Minesweeper.UI
             }
         }
 
+        private void OnBoardReset()
+        {
+            if (_lastHintedCell != null)
+            {
+                _lastHintedCell.ClearHint();
+                _lastHintedCell = null;
+            }
+        }
+
         private void OnHintGiven(CellData cellData)
         {
-            if (cellData != null && cellData.X >= 0 && cellData.X < _currentWidth && cellData.Y >= 0 && cellData.Y < _currentHeight)
+            if (cellData != null && _cellViews != null && cellData.X >= 0 && cellData.X < _currentWidth && cellData.Y >= 0 && cellData.Y < _currentHeight)
             {
-                _cellViews[cellData.X, cellData.Y]?.HighlightHint();
+                var target = _cellViews[cellData.X, cellData.Y];
+                if (_lastHintedCell != null && _lastHintedCell != target)
+                {
+                    _lastHintedCell.ClearHint();
+                }
+                _lastHintedCell = target;
+                target?.HighlightHint();
             }
         }
 
@@ -131,6 +149,7 @@ namespace Minesweeper.UI
                 }
             }
 
+            _lastHintedCell = null;
             _currentWidth = width;
             _currentHeight = height;
             _cellViews = new CellView[width, height];

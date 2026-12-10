@@ -8,6 +8,7 @@ namespace Minesweeper.Audio
         Unflag,
         Explosion,
         Victory,
-        TimerTick
+        TimerTick,
+        Hint
     }
 }

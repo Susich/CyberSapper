@@ -17,6 +17,7 @@ namespace Minesweeper.UI
         [SerializeField] private Button _btnHint;
         [SerializeField] private TextMeshProUGUI _pauseText;
         [SerializeField] private Image _pauseIcon;
+        [SerializeField] private Image _hintIcon;
 
         [Header("Bottom Deck Status Info")]
         [SerializeField] private TextMeshProUGUI _flagsCountText;
@@ -129,6 +130,16 @@ namespace Minesweeper.UI
             if (_pauseIcon != null)
             {
                 _pauseIcon.sprite = isPaused ? PlaySprite : PauseSprite;
+            }
+
+            bool canHint = status == GameStatus.InProgress;
+            if (_btnHint != null)
+            {
+                _btnHint.interactable = canHint;
+            }
+            if (_hintIcon != null)
+            {
+                _hintIcon.color = canHint ? Color.white : new Color(1f, 1f, 1f, 0.35f);
             }
 
             if (_statusLabel != null && _statusDot != null)

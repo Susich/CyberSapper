@@ -31,8 +31,10 @@ namespace Minesweeper.UI
 
         private bool _isHovered = false;
         private bool _isPressed = false;
+        private bool _isHinted = false;
         private CellData _currentData;
         private Coroutine _punchCoroutine;
+        private Coroutine _hintCoroutine;
 
         // Канонические цвета из GDD и Cyberpunk HUD Design
         private static readonly Color Color1 = new Color(0f / 255f, 242f / 255f, 254f / 255f);     // #00F2FE Голубой
@@ -65,6 +67,7 @@ namespace Minesweeper.UI
             Y = y;
             _isHovered = false;
             _isPressed = false;
+            ClearHint();
             transform.localScale = Vector3.one;
 
             if (_numberText != null)
@@ -81,6 +84,7 @@ namespace Minesweeper.UI
 
         public void UpdateVisuals(CellData data)
         {
+            ClearHint();
             CellState oldState = _currentData != null ? _currentData.State : CellState.Closed;
             _currentData = data;
             if (_bgImage == null) return;
@@ -179,14 +183,61 @@ namespace Minesweeper.UI
         private bool _isLeftDown = false;
         private bool _isRightDown = false;
 
+        public void ClearHint()
+        {
+            if (_hintCoroutine != null)
+            {
+                StopCoroutine(_hintCoroutine);
+                _hintCoroutine = null;
+            }
+            _isHinted = false;
+
+            if (_bgImage != null)
+            {
+                _bgImage.color = Color.white;
+                if (_currentData != null && _currentData.State == CellState.Closed)
+                {
+                    _bgImage.sprite = _isPressed ? PressedSprite : (_isHovered ? HoverSprite : ClosedSprite);
+                }
+            }
+        }
+
         public void HighlightHint()
         {
+            ClearHint();
+            _isHinted = true;
+
             if (_bgImage != null)
             {
                 _bgImage.sprite = HoverSprite != null ? HoverSprite : ClosedSprite;
                 _bgImage.color = new Color(251f / 255f, 191f / 255f, 36f / 255f); // Янтарная подсветка
             }
-            TriggerPunch(1.35f, 1.0f, 0.45f);
+            TriggerPunch(1.28f, 1.0f, 0.35f);
+
+            if (gameObject.activeInHierarchy)
+            {
+                _hintCoroutine = StartCoroutine(HintPulseRoutine());
+            }
+        }
+
+        private IEnumerator HintPulseRoutine()
+        {
+            Color amber = new Color(251f / 255f, 191f / 255f, 36f / 255f);
+            Color warmGold = new Color(254f / 255f, 240f / 255f, 138f / 255f);
+            float t = 0f;
+
+            while (_isHinted)
+            {
+                t += Time.deltaTime * 4f;
+                float pulse = (Mathf.Sin(t) + 1f) * 0.5f;
+                if (_bgImage != null)
+                {
+                    _bgImage.color = Color.Lerp(amber, warmGold, pulse);
+                }
+                yield return null;
+            }
+
+            _hintCoroutine = null;
         }
 
         public void OnPointerDown(PointerEventData eventData)
@@ -232,7 +283,9 @@ namespace Minesweeper.UI
                 }
                 if (_currentData != null && _currentData.State == CellState.Closed)
                 {
-                    _bgImage.sprite = _isHovered ? HoverSprite : ClosedSprite;
+                    _bgImage.sprite = _isHinted
+                        ? (HoverSprite != null ? HoverSprite : ClosedSprite)
+                        : (_isHovered ? HoverSprite : ClosedSprite);
                 }
             }
             else if (eventData.button == PointerEventData.InputButton.Right)
@@ -273,7 +326,7 @@ namespace Minesweeper.UI
             _isHovered = true;
             if (_currentData != null && _currentData.State == CellState.Closed && !_isPressed)
             {
-                _bgImage.sprite = HoverSprite;
+                _bgImage.sprite = HoverSprite != null ? HoverSprite : ClosedSprite;
                 TriggerPunch(1.0f, 1.05f, 0.08f);
             }
         }
@@ -283,7 +336,7 @@ namespace Minesweeper.UI
             _isHovered = false;
             if (_currentData != null && _currentData.State == CellState.Closed && !_isPressed)
             {
-                _bgImage.sprite = ClosedSprite;
+                _bgImage.sprite = _isHinted ? (HoverSprite != null ? HoverSprite : ClosedSprite) : ClosedSprite;
                 TriggerPunch(transform.localScale.x, 1.0f, 0.08f);
             }
         }

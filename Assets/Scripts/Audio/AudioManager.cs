@@ -101,6 +101,7 @@ namespace Minesweeper.Audio
             _clips[SoundType.Explosion] = CreateExplosionClip();
             _clips[SoundType.Victory] = CreateVictoryClip();
             _clips[SoundType.TimerTick] = CreateTimerTickClip();
+            _clips[SoundType.Hint] = CreateHintClip();
         }
 
         private AudioClip CreateClickClip()
@@ -256,6 +257,30 @@ namespace Minesweeper.Audio
             }
 
             var clip = AudioClip.Create("Tick", totalSamples, 1, sampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip CreateHintClip()
+        {
+            int sampleRate = 44100;
+            float duration = 0.16f;
+            int totalSamples = (int)(sampleRate * duration);
+            float[] data = new float[totalSamples];
+            float halfDuration = duration * 0.5f;
+
+            for (int i = 0; i < totalSamples; i++)
+            {
+                float t = (float)i / sampleRate;
+                float freq = t < halfDuration ? 880f : 1320f;
+                float noteT = t < halfDuration ? t : (t - halfDuration);
+                float envelope = Mathf.Exp(-noteT * 28f) * Mathf.Clamp01(noteT / 0.008f);
+                float wave = Mathf.Sin(2f * Mathf.PI * freq * t) * 0.65f +
+                             Mathf.Sin(2f * Mathf.PI * (freq * 2f) * t) * 0.25f;
+                data[i] = wave * envelope * 0.55f;
+            }
+
+            var clip = AudioClip.Create("Hint", totalSamples, 1, sampleRate, false);
             clip.SetData(data, 0);
             return clip;
         }

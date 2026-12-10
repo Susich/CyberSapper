@@ -542,6 +542,8 @@ namespace Minesweeper.Editor
 
             var btnRestart = CreateActionButtonWithIcon("BtnRestart", actionRow.transform, "Заново", sIconRestart, 58f, fontMono, sBtnCyber).GetComponent<Button>();
             var btnPause = CreateActionButtonWithIcon("BtnPause", actionRow.transform, "Пауза", sIconPause, 52f, fontMono, sBtnCyber, out var pauseText, out var pauseIcon).GetComponent<Button>();
+            var btnHint = CreateActionButtonWithIcon("BtnHint", actionRow.transform, "Подсказка", sIconHint, 82f, fontMono, sBtnCyber, out _, out var hintIcon).GetComponent<Button>();
+            if (hintIcon != null) hintIcon.color = Color.white;
 
             var actionSpacer = CreateUIObject("Spacer", actionRow.transform, Vector2.zero, Vector2.zero, Vector2.zero);
             actionSpacer.AddComponent<LayoutElement>().flexibleWidth = 1f;
@@ -702,8 +704,10 @@ namespace Minesweeper.Editor
             SetPrivateField(headerStatusView, "_timerText", timerCounterText);
             SetPrivateField(headerStatusView, "_btnRestart", btnRestart);
             SetPrivateField(headerStatusView, "_btnPause", btnPause);
+            SetPrivateField(headerStatusView, "_btnHint", btnHint);
             SetPrivateField(headerStatusView, "_pauseText", pauseText);
             SetPrivateField(headerStatusView, "_pauseIcon", pauseIcon);
+            SetPrivateField(headerStatusView, "_hintIcon", hintIcon);
             SetPrivateField(headerStatusView, "_flagsCountText", flagsCountText);
             SetPrivateField(headerStatusView, "_bottomDifficultyText", bottomDiffText);
             SetPrivateField(headerStatusView, "_statusDot", statusDot);

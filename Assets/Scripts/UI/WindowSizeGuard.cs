@@ -10,11 +10,34 @@ namespace Minesweeper.UI
     /// </summary>
     public class WindowSizeGuard : MonoBehaviour
     {
+        private const int TargetWidth = 1920;
+        private const int TargetHeight = 1080;
         private const int MinWidth = 1280;
         private const int MinHeight = 720;
         private const float CheckInterval = 0.25f;
 
         private float _nextCheck;
+
+        private void Awake()
+        {
+            // В редакторе размер и сглаживание задаёт Game view; менять их из кода не нужно.
+            if (Application.isEditor) return;
+
+            QualitySettings.antiAliasing = 4;
+            Screen.SetResolution(TargetWidth, TargetHeight, FullScreenMode.FullScreenWindow);
+        }
+
+        /// <summary>
+        /// Переключает полноэкранный и оконный режимы с сохранением разрешения Full HD (1920x1080).
+        /// </summary>
+        public static void ToggleFullscreen()
+        {
+            bool enterFullscreen = !Screen.fullScreen;
+            Screen.SetResolution(
+                TargetWidth,
+                TargetHeight,
+                enterFullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
+        }
 
         private void Update()
         {

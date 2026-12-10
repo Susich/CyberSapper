@@ -592,7 +592,7 @@ namespace Minesweeper.UI
         private void OnFullscreenClicked()
         {
             CloseMenus();
-            Screen.fullScreen = !Screen.fullScreen;
+            WindowSizeGuard.ToggleFullscreen();
         }
 
         public void SetActiveTabHighlight(int tabIndex)

@@ -96,6 +96,9 @@ namespace Minesweeper.Editor
             CheckSingleButton<Minesweeper.UI.VictoryModal>("VictoryModal", "_menuButton");
             CheckSingleButton<Minesweeper.UI.DefeatModal>("DefeatModal", "_menuButton");
 
+            // Кнопка подсказки на игровой панели должна быть привязана и реагировать на клик.
+            CheckSingleButton<Minesweeper.UI.HeaderStatusView>("HeaderStatusView", "_btnHint");
+
             // Вкладки навигации верхней панели должны быть подключены.
             var topBar = UnityEngine.Object.FindFirstObjectByType<Minesweeper.UI.TopMenuBar>(FindObjectsInactive.Include);
             if (topBar == null)

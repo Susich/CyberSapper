@@ -10,6 +10,10 @@ namespace Minesweeper.Core
         public bool IsMine;
         public int AdjacentMines;
         public CellState State = CellState.Closed;
+        public BonusType Bonus = BonusType.None;
+        public bool BonusCollected = false;
+        public bool IsExit = false;
+        public bool IsScannedMine = false;
 
         public CellData(int x, int y)
         {
@@ -18,6 +22,10 @@ namespace Minesweeper.Core
             IsMine = false;
             AdjacentMines = 0;
             State = CellState.Closed;
+            Bonus = BonusType.None;
+            BonusCollected = false;
+            IsExit = false;
+            IsScannedMine = false;
         }
 
         public bool IsClosed => State == CellState.Closed;

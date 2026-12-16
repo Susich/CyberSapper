@@ -33,7 +33,14 @@ namespace Minesweeper.Storage
                 {
                     string json = File.ReadAllText(path);
                     var data = JsonUtility.FromJson<GameSettingsData>(json);
-                    if (data != null) return data;
+                    if (data != null)
+                    {
+                        if (!json.Contains("\"EnabledBonusesMask\""))
+                        {
+                            data.EnabledBonusesMask = (int)Minesweeper.Core.BonusMask.All;
+                        }
+                        return data;
+                    }
                 }
             }
             catch (Exception ex)
@@ -108,6 +115,10 @@ namespace Minesweeper.Storage
                 {
                     string json = File.ReadAllText(path);
                     var state = JsonUtility.FromJson<SavedGameState>(json);
+                    if (state != null && !json.Contains("\"EnabledBonusesMask\""))
+                    {
+                        state.EnabledBonusesMask = (int)Minesweeper.Core.BonusMask.All;
+                    }
                     return state;
                 }
             }

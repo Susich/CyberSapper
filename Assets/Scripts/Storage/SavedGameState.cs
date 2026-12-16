@@ -12,6 +12,10 @@ namespace Minesweeper.Storage
         public bool IsMine;
         public int AdjacentMines;
         public int State;
+        public int Bonus;
+        public bool BonusCollected;
+        public bool IsExit;
+        public bool IsScannedMine;
     }
 
     [Serializable]
@@ -24,9 +28,27 @@ namespace Minesweeper.Storage
         public int FlagsCount;
         public int RevealedSafeCount;
         public float ElapsedTime;
+
+        // Режимы и бонусы (спринт 2)
+        public bool LivesEnabled;
+        public int StartingLives = 3;
+        public int CurrentLives = 3;
+        public bool BonusesEnabled;
+        public bool RescueModeEnabled;
+        public int EnabledBonusesMask = (int)BonusMask.All;
+        public int ShieldCharges;
+        public int ScannerCharges;
+
         public List<SavedCellRecord> Cells = new List<SavedCellRecord>();
 
-        public static SavedGameState Capture(MinesweeperBoard board, DifficultyLevel diff, float elapsedTime)
+        public static SavedGameState Capture(
+            MinesweeperBoard board,
+            DifficultyLevel diff,
+            float elapsedTime,
+            GameModeOptions options = null,
+            int currentLives = 1,
+            int shieldCharges = 0,
+            int scannerCharges = 0)
         {
             var state = new SavedGameState
             {
@@ -36,7 +58,15 @@ namespace Minesweeper.Storage
                 TotalMines = board.TotalMines,
                 FlagsCount = board.FlagsCount,
                 RevealedSafeCount = board.RevealedSafeCount,
-                ElapsedTime = elapsedTime
+                ElapsedTime = elapsedTime,
+                LivesEnabled = options != null && options.LivesEnabled,
+                StartingLives = options != null ? options.ClampedStartingLives : 3,
+                CurrentLives = currentLives,
+                BonusesEnabled = options != null && options.BonusesEnabled,
+                RescueModeEnabled = options != null && options.RescueModeEnabled,
+                EnabledBonusesMask = options != null ? options.EnabledBonusesMask : (int)BonusMask.All,
+                ShieldCharges = shieldCharges,
+                ScannerCharges = scannerCharges
             };
 
             for (int x = 0; x < board.Width; x++)
@@ -50,7 +80,11 @@ namespace Minesweeper.Storage
                         Y = c.Y,
                         IsMine = c.IsMine,
                         AdjacentMines = c.AdjacentMines,
-                        State = (int)c.State
+                        State = (int)c.State,
+                        Bonus = (int)c.Bonus,
+                        BonusCollected = c.BonusCollected,
+                        IsExit = c.IsExit,
+                        IsScannedMine = c.IsScannedMine
                     });
                 }
             }
@@ -66,7 +100,11 @@ namespace Minesweeper.Storage
                 {
                     IsMine = r.IsMine,
                     AdjacentMines = r.AdjacentMines,
-                    State = (CellState)r.State
+                    State = (CellState)r.State,
+                    Bonus = (BonusType)r.Bonus,
+                    BonusCollected = r.BonusCollected,
+                    IsExit = r.IsExit,
+                    IsScannedMine = r.IsScannedMine
                 };
                 grid[r.X, r.Y] = c;
             }

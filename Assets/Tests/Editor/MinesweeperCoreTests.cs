@@ -516,5 +516,229 @@ namespace Minesweeper.Tests
             var fallback = board.FindHintCell(hint);
             Assert.AreSame(hint, fallback);
         }
+
+        [Test]
+        public void TestSurviveMineHit_KeepsGameGoingAndTracksExplodedCount()
+        {
+            var board = CreateGeneratedBoard(4, 4, (0, 0), (3, 3));
+            var result = board.Reveal(0, 0, surviveMineHit: true);
+
+            Assert.IsTrue(result.IsMineDetonated);
+            Assert.IsTrue(result.SurvivedMine);
+            Assert.AreEqual(CellState.Exploded, board.GetCell(0, 0).State);
+            Assert.AreEqual(1, board.ExplodedMinesCount);
+            // Вторая мина не должна вскрываться при выживании
+            Assert.AreEqual(CellState.Closed, board.GetCell(3, 3).State);
+
+            // Аккорд по соседней цифре (1,0) с 1 миной учитывает уже взорванную мину
+            board.Reveal(1, 0);
+            Assert.AreEqual(1, board.GetCell(1, 0).AdjacentMines);
+            var chordRes = board.Chord(1, 0, surviveMineHit: true);
+            Assert.IsFalse(chordRes.IsMineDetonated);
+            Assert.AreEqual(CellState.Revealed, board.GetCell(0, 1).State);
+        }
+
+        [Test]
+        public void TestRescueMode_PlacesSafeExitAndWinsWhenFound()
+        {
+            var board = new MinesweeperBoard(10, 10, 15);
+            var opts = new GameModeOptions { RescueModeEnabled = true, LivesEnabled = true, StartingLives = 3 };
+            board.GenerateBoard(1, 1, new Random(42), opts);
+
+            Assert.IsTrue(board.HasExit);
+            var exitCell = board.GetCell(board.ExitX, board.ExitY);
+            Assert.IsNotNull(exitCell);
+            Assert.IsTrue(exitCell.IsExit);
+            Assert.IsFalse(exitCell.IsMine);
+            Assert.IsTrue(Math.Abs(exitCell.X - 1) > 1 || Math.Abs(exitCell.Y - 1) > 1);
+
+            var res = board.Reveal(exitCell.X, exitCell.Y);
+            Assert.IsTrue(res.IsVictory);
+            Assert.IsTrue(res.ExitFound);
+        }
+
+        [Test]
+        public void TestBonusPlacement_RespectsModesAndRange()
+        {
+            // С жизнями + «Спасение» должны быть ExtraLife и ExitCompass, и не должно быть Shield
+            var boardLives = new MinesweeperBoard(16, 16, 40);
+            boardLives.GenerateBoard(2, 2, new Random(77), new GameModeOptions
+            {
+                LivesEnabled = true,
+                BonusesEnabled = true,
+                RescueModeEnabled = true
+            });
+
+            bool hasExtraLife = false, hasShield = false, hasCompass = false;
+            int totalBonuses = 0;
+            for (int x = 0; x < 16; x++)
+            {
+                for (int y = 0; y < 16; y++)
+                {
+                    var c = boardLives.GetCell(x, y);
+                    if (c.Bonus != BonusType.None)
+                    {
+                        totalBonuses++;
+                        Assert.IsFalse(c.IsMine);
+                        Assert.IsFalse(c.IsExit);
+                        if (c.Bonus == BonusType.ExtraLife) hasExtraLife = true;
+                        if (c.Bonus == BonusType.Shield) hasShield = true;
+                        if (c.Bonus == BonusType.ExitCompass) hasCompass = true;
+                    }
+                }
+            }
+            Assert.IsTrue(totalBonuses >= 1 && totalBonuses <= 16);
+            Assert.IsTrue(hasExtraLife);
+            Assert.IsTrue(hasCompass);
+            Assert.IsFalse(hasShield);
+
+            // Без жизней и без «Спасения» должен быть Shield и не должно быть ExtraLife/ExitCompass
+            var boardClassic = new MinesweeperBoard(16, 16, 40);
+            boardClassic.GenerateBoard(2, 2, new Random(77), new GameModeOptions
+            {
+                LivesEnabled = false,
+                BonusesEnabled = true,
+                RescueModeEnabled = false
+            });
+
+            hasExtraLife = hasShield = hasCompass = false;
+            for (int x = 0; x < 16; x++)
+            {
+                for (int y = 0; y < 16; y++)
+                {
+                    var b = boardClassic.GetCell(x, y).Bonus;
+                    if (b == BonusType.ExtraLife) hasExtraLife = true;
+                    if (b == BonusType.Shield) hasShield = true;
+                    if (b == BonusType.ExitCompass) hasCompass = true;
+                }
+            }
+            Assert.IsTrue(hasShield);
+            Assert.IsFalse(hasExtraLife);
+            Assert.IsFalse(hasCompass);
+        }
+
+        [Test]
+        public void TestAreaRevealBonus_SkipsMinesAndCollectsBonuses()
+        {
+            // Мины в (0,0) и (2,1) внутри 3x3 вокруг (1,1), плюс мины по краям чтобы не наступила победа каскадом
+            var board = CreateGeneratedBoard(6, 6, (0, 0), (2, 1), (0, 3), (1, 3), (2, 3), (3, 0), (3, 1), (3, 2), (3, 3));
+            board.GetCell(1, 1).Bonus = BonusType.Scanner;
+
+            var res = board.RevealAreaAround(1, 1);
+            Assert.IsFalse(res.IsMineDetonated);
+            Assert.IsFalse(res.IsVictory);
+            Assert.AreEqual(CellState.Closed, board.GetCell(0, 0).State);
+            Assert.AreEqual(CellState.Closed, board.GetCell(2, 1).State);
+            Assert.AreEqual(CellState.Revealed, board.GetCell(1, 1).State);
+            Assert.AreEqual(CellState.Revealed, board.GetCell(2, 2).State);
+            Assert.AreEqual(1, res.CollectedBonuses.Count);
+            Assert.AreEqual(BonusType.Scanner, res.CollectedBonuses[0].Bonus);
+        }
+
+        [Test]
+        public void TestFlagNearestUnflaggedMine_FlagsClosestMine()
+        {
+            var board = CreateGeneratedBoard(6, 6, (1, 1), (5, 5));
+            var flagged = board.FlagNearestUnflaggedMine(0, 0);
+
+            Assert.IsNotNull(flagged);
+            Assert.AreEqual(1, flagged.X);
+            Assert.AreEqual(1, flagged.Y);
+            Assert.AreEqual(CellState.Flagged, flagged.State);
+            Assert.AreEqual(1, board.FlagsCount);
+
+            var flaggedSecond = board.FlagNearestUnflaggedMine(0, 0);
+            Assert.AreEqual(5, flaggedSecond.X);
+            Assert.AreEqual(5, flaggedSecond.Y);
+            Assert.AreEqual(2, board.FlagsCount);
+        }
+
+        [Test]
+        public void TestMarkScannedMine_FlagsWithoutDetonating()
+        {
+            var board = CreateGeneratedBoard(4, 4, (2, 2));
+            bool ok = board.MarkScannedMine(2, 2);
+
+            Assert.IsTrue(ok);
+            Assert.AreEqual(CellState.Flagged, board.GetCell(2, 2).State);
+            Assert.IsTrue(board.GetCell(2, 2).IsScannedMine);
+            Assert.AreEqual(1, board.FlagsCount);
+            Assert.AreEqual(0, board.ExplodedMinesCount);
+        }
+
+        [Test]
+        public void TestSavedGameState_RoundTripsSprint2Fields()
+        {
+            var board = CreateGeneratedBoard(5, 5, (0, 0), (4, 4));
+            board.GetCell(2, 2).IsExit = true;
+            board.GetCell(1, 1).Bonus = BonusType.MineRadar;
+            board.GetCell(1, 1).BonusCollected = true;
+            board.MarkScannedMine(0, 0);
+            board.Reveal(4, 4, surviveMineHit: true);
+
+            var opts = new GameModeOptions
+            {
+                LivesEnabled = true,
+                StartingLives = 4,
+                BonusesEnabled = true,
+                RescueModeEnabled = true
+            };
+
+            var saved = SavedGameState.Capture(board, DifficultyLevel.Custom, 12.5f, opts, currentLives: 3, shieldCharges: 1, scannerCharges: 2);
+            var restored = new MinesweeperBoard(5, 5, 2);
+            saved.RestoreTo(restored);
+
+            Assert.IsTrue(saved.LivesEnabled);
+            Assert.AreEqual(4, saved.StartingLives);
+            Assert.AreEqual(3, saved.CurrentLives);
+            Assert.IsTrue(saved.BonusesEnabled);
+            Assert.IsTrue(saved.RescueModeEnabled);
+            Assert.AreEqual(1, saved.ShieldCharges);
+            Assert.AreEqual(2, saved.ScannerCharges);
+
+            Assert.IsTrue(restored.HasExit);
+            Assert.AreEqual(2, restored.ExitX);
+            Assert.AreEqual(2, restored.ExitY);
+            Assert.AreEqual(BonusType.MineRadar, restored.GetCell(1, 1).Bonus);
+            Assert.IsTrue(restored.GetCell(1, 1).BonusCollected);
+            Assert.IsTrue(restored.GetCell(0, 0).IsScannedMine);
+            Assert.AreEqual(1, restored.ExplodedMinesCount);
+        }
+
+        [Test]
+        public void TestBonusPlacement_RespectsEnabledBonusesMask()
+        {
+            var onlyRadarAndPulse = (int)(BonusMask.MineRadar | BonusMask.AreaReveal);
+            var board = new MinesweeperBoard(16, 16, 40);
+            board.GenerateBoard(2, 2, new Random(123), new GameModeOptions
+            {
+                LivesEnabled = true,
+                BonusesEnabled = true,
+                RescueModeEnabled = true,
+                EnabledBonusesMask = onlyRadarAndPulse
+            });
+
+            Assert.IsTrue(board.TotalBonuses > 0);
+            for (int x = 0; x < 16; x++)
+            {
+                for (int y = 0; y < 16; y++)
+                {
+                    var b = board.GetCell(x, y).Bonus;
+                    if (b != BonusType.None)
+                    {
+                        Assert.IsTrue(b == BonusType.MineRadar || b == BonusType.AreaReveal,
+                            $"Unexpected bonus {b} when mask only allowed MineRadar | AreaReveal");
+                    }
+                }
+            }
+
+            var emptyBoard = new MinesweeperBoard(16, 16, 40);
+            emptyBoard.GenerateBoard(2, 2, new Random(123), new GameModeOptions
+            {
+                BonusesEnabled = true,
+                EnabledBonusesMask = (int)BonusMask.None
+            });
+            Assert.AreEqual(0, emptyBoard.TotalBonuses);
+        }
     }
 }

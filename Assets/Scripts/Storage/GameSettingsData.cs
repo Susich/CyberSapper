@@ -14,5 +14,12 @@ namespace Minesweeper.Storage
         public int CustomHeight = 16;
         public int CustomMines = 40;
         public string LastPlayerName = "CYBER_OPERATOR";
+
+        // Модификаторы спринта 2
+        public bool LivesEnabled = false;
+        public int StartingLives = 3;
+        public bool BonusesEnabled = false;
+        public bool RescueModeEnabled = false;
+        public int EnabledBonusesMask = (int)BonusMask.All;
     }
 }

@@ -12,6 +12,7 @@ namespace Minesweeper.UI
         [Header("UI Components")]
         [SerializeField] private Image _bgImage;
         [SerializeField] private Image _iconImage;
+        [SerializeField] private Image _bonusBadgeImage;
         [SerializeField] private TextMeshProUGUI _numberText;
 
         [Header("Cell State Sprites")]
@@ -25,6 +26,14 @@ namespace Minesweeper.UI
         public Sprite FlagSprite;
         public Sprite MineSprite;
         public Sprite FalseFlagSprite;
+        public Sprite ExitSprite;
+        public Sprite HeartSprite;
+        public Sprite ShieldSprite;
+        public Sprite PulseSprite;
+        public Sprite RadarSprite;
+        public Sprite LoupeSprite;
+        public Sprite CompassSprite;
+        public Sprite HintSprite;
 
         public int X { get; private set; }
         public int Y { get; private set; }
@@ -32,9 +41,11 @@ namespace Minesweeper.UI
         private bool _isHovered = false;
         private bool _isPressed = false;
         private bool _isHinted = false;
+        private bool _isCompassHighlighted = false;
         private CellData _currentData;
         private Coroutine _punchCoroutine;
         private Coroutine _hintCoroutine;
+        private Coroutine _compassCoroutine;
 
         // Канонические цвета из GDD и Cyberpunk HUD Design
         private static readonly Color Color1 = new Color(0f / 255f, 242f / 255f, 254f / 255f);     // #00F2FE Голубой
@@ -68,6 +79,7 @@ namespace Minesweeper.UI
             _isHovered = false;
             _isPressed = false;
             ClearHint();
+            ClearCompassHighlight();
             transform.localScale = Vector3.one;
 
             if (_numberText != null)
@@ -78,20 +90,69 @@ namespace Minesweeper.UI
             {
                 _iconImage.rectTransform.sizeDelta = new Vector2(cellSize * 0.7f, cellSize * 0.7f);
             }
+            if (_bonusBadgeImage != null)
+            {
+                float badgeSize = Mathf.Max(10f, cellSize * 0.36f);
+                _bonusBadgeImage.rectTransform.sizeDelta = new Vector2(badgeSize, badgeSize);
+            }
 
             UpdateVisuals(new CellData(x, y));
+        }
+
+        public void SetBonusBadgeImage(Image badge)
+        {
+            _bonusBadgeImage = badge;
+        }
+
+        public void ConfigureBonusSprites(Sprite exit, Sprite heart, Sprite shield, Sprite pulse, Sprite radar, Sprite loupe, Sprite compass, Sprite hint)
+        {
+            ExitSprite = exit;
+            HeartSprite = heart;
+            ShieldSprite = shield;
+            PulseSprite = pulse;
+            RadarSprite = radar;
+            LoupeSprite = loupe;
+            CompassSprite = compass;
+            HintSprite = hint;
+        }
+
+        private Sprite GetBonusSprite(BonusType bonus)
+        {
+            switch (bonus)
+            {
+                case BonusType.ExtraLife: return HeartSprite;
+                case BonusType.Shield: return ShieldSprite;
+                case BonusType.AreaReveal: return PulseSprite;
+                case BonusType.MineRadar: return RadarSprite;
+                case BonusType.Scanner: return LoupeSprite;
+                case BonusType.ExitCompass: return CompassSprite;
+                case BonusType.FreeHint: return HintSprite;
+                default: return null;
+            }
         }
 
         public void UpdateVisuals(CellData data)
         {
             ClearHint();
+            if (data.State == CellState.Revealed || data.State == CellState.Exploded)
+            {
+                ClearCompassHighlight();
+            }
             CellState oldState = _currentData != null ? _currentData.State : CellState.Closed;
             _currentData = data;
             if (_bgImage == null) return;
 
             // Сброс наложений
             _bgImage.color = Color.white;
-            if (_iconImage != null) _iconImage.gameObject.SetActive(false);
+            if (_iconImage != null)
+            {
+                _iconImage.color = Color.white;
+                _iconImage.gameObject.SetActive(false);
+            }
+            if (_bonusBadgeImage != null)
+            {
+                _bonusBadgeImage.gameObject.SetActive(false);
+            }
             if (_numberText != null)
             {
                 _numberText.text = "";
@@ -102,6 +163,10 @@ namespace Minesweeper.UI
             {
                 case CellState.Closed:
                     _bgImage.sprite = _isPressed ? PressedSprite : (_isHovered ? HoverSprite : ClosedSprite);
+                    if (_isCompassHighlighted)
+                    {
+                        _bgImage.color = new Color(52f / 255f, 211f / 255f, 153f / 255f);
+                    }
                     break;
 
                 case CellState.Flagged:
@@ -109,7 +174,16 @@ namespace Minesweeper.UI
                     if (_iconImage != null)
                     {
                         _iconImage.sprite = FlagSprite;
+                        _iconImage.color = data.IsScannedMine
+                            ? new Color(56f / 255f, 189f / 255f, 248f / 255f)
+                            : Color.white;
                         _iconImage.gameObject.SetActive(true);
+                    }
+                    if (data.IsScannedMine && _bonusBadgeImage != null && LoupeSprite != null)
+                    {
+                        _bonusBadgeImage.sprite = LoupeSprite;
+                        _bonusBadgeImage.color = new Color(192f / 255f, 132f / 255f, 252f / 255f, 0.9f);
+                        _bonusBadgeImage.gameObject.SetActive(true);
                     }
                     if (oldState != CellState.Flagged)
                     {
@@ -119,7 +193,17 @@ namespace Minesweeper.UI
 
                 case CellState.Revealed:
                     _bgImage.sprite = RevealedSprite;
-                    if (data.IsMine)
+                    if (data.IsExit)
+                    {
+                        _bgImage.color = new Color(16f / 255f, 185f / 255f, 129f / 255f, 0.85f);
+                        if (_iconImage != null && ExitSprite != null)
+                        {
+                            _iconImage.sprite = ExitSprite;
+                            _iconImage.color = Color.white;
+                            _iconImage.gameObject.SetActive(true);
+                        }
+                    }
+                    else if (data.IsMine)
                     {
                         if (_iconImage != null)
                         {
@@ -134,6 +218,26 @@ namespace Minesweeper.UI
                             _numberText.text = data.AdjacentMines.ToString();
                             _numberText.color = GetNumberColor(data.AdjacentMines);
                             _numberText.gameObject.SetActive(true);
+                        }
+                        if (data.Bonus != BonusType.None && _bonusBadgeImage != null)
+                        {
+                            var bSprite = GetBonusSprite(data.Bonus);
+                            if (bSprite != null)
+                            {
+                                _bonusBadgeImage.sprite = bSprite;
+                                _bonusBadgeImage.color = new Color(1f, 1f, 1f, 0.85f);
+                                _bonusBadgeImage.gameObject.SetActive(true);
+                            }
+                        }
+                    }
+                    else if (data.Bonus != BonusType.None && _iconImage != null)
+                    {
+                        var bSprite = GetBonusSprite(data.Bonus);
+                        if (bSprite != null)
+                        {
+                            _iconImage.sprite = bSprite;
+                            _iconImage.color = new Color(1f, 1f, 1f, 0.6f);
+                            _iconImage.gameObject.SetActive(true);
                         }
                     }
 
@@ -238,6 +342,56 @@ namespace Minesweeper.UI
             }
 
             _hintCoroutine = null;
+        }
+
+        public void ClearCompassHighlight()
+        {
+            if (_compassCoroutine != null)
+            {
+                StopCoroutine(_compassCoroutine);
+                _compassCoroutine = null;
+            }
+            _isCompassHighlighted = false;
+
+            if (_bgImage != null && !_isHinted && _currentData != null && _currentData.State == CellState.Closed)
+            {
+                _bgImage.color = Color.white;
+                _bgImage.sprite = _isPressed ? PressedSprite : (_isHovered ? HoverSprite : ClosedSprite);
+            }
+        }
+
+        public void HighlightCompass(float duration = 4.5f)
+        {
+            if (_currentData != null && (_currentData.State == CellState.Revealed || _currentData.State == CellState.Exploded))
+                return;
+
+            ClearCompassHighlight();
+            _isCompassHighlighted = true;
+            if (gameObject.activeInHierarchy)
+            {
+                _compassCoroutine = StartCoroutine(CompassPulseRoutine(duration));
+            }
+        }
+
+        private IEnumerator CompassPulseRoutine(float duration)
+        {
+            Color emerald = new Color(52f / 255f, 211f / 255f, 153f / 255f);
+            Color baseCol = Color.white;
+            float elapsed = 0f;
+
+            while (_isCompassHighlighted && elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                if (!_isHinted && _bgImage != null && _currentData != null && _currentData.State == CellState.Closed)
+                {
+                    float pulse = (Mathf.Sin(elapsed * 6f) + 1f) * 0.5f;
+                    _bgImage.color = Color.Lerp(baseCol, emerald, 0.35f + 0.55f * pulse);
+                }
+                yield return null;
+            }
+
+            _compassCoroutine = null;
+            ClearCompassHighlight();
         }
 
         public void OnPointerDown(PointerEventData eventData)

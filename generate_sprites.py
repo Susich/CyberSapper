@@ -266,6 +266,75 @@ def draw_icon_rules(d, w, h, s):
     d.line([(cx - 7*s, cy - 2*s), (cx + 7*s, cy - 2*s)], fill=(0, 242, 254, 255), width=2*s)
     d.line([(cx - 7*s, cy + 4*s), (cx + 3*s, cy + 4*s)], fill=(0, 242, 254, 255), width=2*s)
 
+def draw_icon_heart(d, w, h, s):
+    cx, cy = w // 2, h // 2
+    pts = []
+    for i in range(60):
+        t = (i / 60.0) * 2.0 * math.pi
+        x = 16 * (math.sin(t) ** 3)
+        y = -(13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))
+        pts.append((cx + x * 1.1 * s, cy + y * 1.1 * s + 1 * s))
+    d.polygon(pts, fill=(244, 63, 94, 255), outline=(255, 160, 180, 255))
+    d.ellipse([cx - 10*s, cy - 10*s, cx - 3*s, cy - 3*s], fill=(255, 220, 230, 210))
+
+def draw_icon_shield(d, w, h, s):
+    cx, cy = w // 2, h // 2
+    outer = [
+        (cx, cy - 20*s),
+        (cx + 16*s, cy - 13*s),
+        (cx + 14*s, cy + 4*s),
+        (cx, cy + 20*s),
+        (cx - 14*s, cy + 4*s),
+        (cx - 16*s, cy - 13*s),
+    ]
+    inner = [
+        (cx, cy - 14*s),
+        (cx + 10*s, cy - 9*s),
+        (cx + 9*s, cy + 2*s),
+        (cx, cy + 13*s),
+        (cx - 9*s, cy + 2*s),
+        (cx - 10*s, cy - 9*s),
+    ]
+    d.polygon(outer, fill=(14, 116, 144, 255), outline=(0, 242, 254, 255), width=2*s)
+    d.polygon(inner, fill=(56, 189, 248, 220))
+    d.line([(cx, cy - 9*s), (cx, cy + 8*s)], fill=(224, 253, 255, 255), width=2*s)
+
+def draw_icon_pulse(d, w, h, s):
+    cx, cy = w // 2, h // 2
+    d.ellipse([cx - 19*s, cy - 19*s, cx + 19*s, cy + 19*s], outline=(0, 242, 254, 190), width=2*s)
+    d.ellipse([cx - 11*s, cy - 11*s, cx + 11*s, cy + 11*s], outline=(56, 189, 248, 235), width=2*s)
+    d.ellipse([cx - 4.5*s, cy - 4.5*s, cx + 4.5*s, cy + 4.5*s], fill=(0, 242, 254, 255))
+
+def draw_icon_radar(d, w, h, s):
+    cx, cy = w // 2, h // 2
+    d.ellipse([cx - 18*s, cy - 18*s, cx + 18*s, cy + 18*s], outline=(251, 191, 36, 235), width=2*s)
+    d.line([(cx - 21*s, cy), (cx + 21*s, cy)], fill=(251, 191, 36, 200), width=2*s)
+    d.line([(cx, cy - 21*s), (cx, cy + 21*s)], fill=(251, 191, 36, 200), width=2*s)
+    d.ellipse([cx - 9*s, cy - 9*s, cx + 9*s, cy + 9*s], outline=(254, 240, 138, 255), width=2*s)
+    d.ellipse([cx + 4*s, cy - 10*s, cx + 11*s, cy - 3*s], fill=(255, 75, 110, 255))
+
+def draw_icon_loupe(d, w, h, s):
+    cx, cy = w // 2 - 3*s, h // 2 - 3*s
+    d.ellipse([cx - 13*s, cy - 13*s, cx + 13*s, cy + 13*s], fill=(59, 7, 100, 140), outline=(192, 132, 252, 255), width=4*s)
+    d.line([(cx + 9*s, cy + 9*s), (cx + 21*s, cy + 21*s)], fill=(224, 253, 255, 255), width=5*s)
+    d.arc([cx - 9*s, cy - 9*s, cx + 9*s, cy + 9*s], start=200, end=290, fill=(224, 253, 255, 220), width=2*s)
+
+def draw_icon_compass(d, w, h, s):
+    cx, cy = w // 2, h // 2
+    d.ellipse([cx - 18*s, cy - 18*s, cx + 18*s, cy + 18*s], fill=(10, 38, 34, 230), outline=(52, 211, 153, 255), width=2*s)
+    north = [(cx, cy - 13*s), (cx + 5*s, cy), (cx - 5*s, cy)]
+    south = [(cx, cy + 13*s), (cx + 5*s, cy), (cx - 5*s, cy)]
+    d.polygon(north, fill=(52, 211, 153, 255))
+    d.polygon(south, fill=(100, 116, 139, 255))
+    d.ellipse([cx - 2.5*s, cy - 2.5*s, cx + 2.5*s, cy + 2.5*s], fill=(224, 253, 255, 255))
+
+def draw_icon_exit(d, w, h, s):
+    cx, cy = w // 2, h // 2
+    d.rounded_rectangle([cx - 15*s, cy - 19*s, cx + 15*s, cy + 19*s], radius=5*s, fill=(6, 78, 59, 230), outline=(52, 211, 153, 255), width=3*s)
+    d.rounded_rectangle([cx - 8*s, cy - 12*s, cx + 8*s, cy + 12*s], radius=3*s, fill=(52, 211, 153, 190))
+    arrow = [(cx - 5*s, cy - 3*s), (cx + 1*s, cy - 3*s), (cx + 1*s, cy - 7*s), (cx + 8*s, cy), (cx + 1*s, cy + 7*s), (cx + 1*s, cy + 3*s), (cx - 5*s, cy + 3*s)]
+    d.polygon(arrow, fill=(6, 40, 32, 255))
+
 if __name__ == '__main__':
     print("Generating comprehensive cyberpunk sprites...")
     supersample_and_save(draw_cell_closed, 'Assets/Sprites/cell_closed.png')
@@ -301,4 +370,12 @@ if __name__ == '__main__':
     supersample_and_save(draw_icon_close, 'Assets/Sprites/icon_close.png', (64, 64))
     supersample_and_save(draw_icon_leaderboard, 'Assets/Sprites/icon_leaderboard.png', (64, 64))
     supersample_and_save(draw_icon_rules, 'Assets/Sprites/icon_rules.png', (64, 64))
+
+    supersample_and_save(draw_icon_heart, 'Assets/Sprites/icon_heart.png', (64, 64))
+    supersample_and_save(draw_icon_shield, 'Assets/Sprites/icon_shield.png', (64, 64))
+    supersample_and_save(draw_icon_pulse, 'Assets/Sprites/icon_pulse.png', (64, 64))
+    supersample_and_save(draw_icon_radar, 'Assets/Sprites/icon_radar.png', (64, 64))
+    supersample_and_save(draw_icon_loupe, 'Assets/Sprites/icon_loupe.png', (64, 64))
+    supersample_and_save(draw_icon_compass, 'Assets/Sprites/icon_compass.png', (64, 64))
+    supersample_and_save(draw_icon_exit, 'Assets/Sprites/icon_exit.png', (64, 64))
     print("All sprites successfully generated!")

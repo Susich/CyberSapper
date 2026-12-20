@@ -53,6 +53,34 @@ namespace Minesweeper.UI
         [SerializeField, HideInInspector] private Toggle _muteToggle;
         [SerializeField] private Toggle _timerTickToggle;
 
+        [Header("Game Modes (Sprint 2)")]
+        [SerializeField] private Toggle _livesToggle;
+        [SerializeField] private GameObject _livesStepperContainer;
+        [SerializeField] private Button _livesMinusBtn;
+        [SerializeField] private Button _livesPlusBtn;
+        [SerializeField] private TextMeshProUGUI _livesCountText;
+        [SerializeField] private Toggle _bonusesToggle;
+        [SerializeField] private Button _btnBonusDropdown;
+        [SerializeField] private TextMeshProUGUI _bonusDropdownLabel;
+        [SerializeField] private Toggle _rescueToggle;
+        [SerializeField] private TextMeshProUGUI _rescueHintText;
+        [SerializeField] private TextMeshProUGUI _modeSummaryText;
+
+        [Header("Bonus Pool Dropdown Popup")]
+        [SerializeField] private GameObject _bonusDropdownBlocker;
+        [SerializeField] private GameObject _bonusDropdownPanel;
+        [SerializeField] private Button _btnBonusBlockerClose;
+        [SerializeField] private Button _btnBonusSelectAll;
+        [SerializeField] private Button _btnBonusClearAll;
+        [SerializeField] private Button _btnBonusDropdownDone;
+        [SerializeField] private Toggle _bonusExtraLifeToggle;
+        [SerializeField] private Toggle _bonusShieldToggle;
+        [SerializeField] private Toggle _bonusAreaRevealToggle;
+        [SerializeField] private Toggle _bonusMineRadarToggle;
+        [SerializeField] private Toggle _bonusScannerToggle;
+        [SerializeField] private Toggle _bonusExitCompassToggle;
+        [SerializeField] private Toggle _bonusFreeHintToggle;
+
         [Header("Modal Actions")]
         [SerializeField] private Button _okButton;
         [SerializeField] private Button _cancelButton;
@@ -67,6 +95,11 @@ namespace Minesweeper.UI
         private int _customW = 16;
         private int _customH = 16;
         private int _customM = 40;
+        private bool _livesEnabled = false;
+        private int _startingLives = 3;
+        private bool _bonusesEnabled = false;
+        private bool _rescueModeEnabled = false;
+        private int _enabledBonusesMask = (int)BonusMask.All;
         private bool _pausedByModal;
 
         private static readonly Color ColorActiveBorder = new Color(0f, 242f / 255f, 254f / 255f, 1f);
@@ -109,6 +142,25 @@ namespace Minesweeper.UI
             if (_volumeSlider != null) _volumeSlider.onValueChanged.AddListener(OnVolumeChanged);
             if (_timerTickToggle != null) _timerTickToggle.onValueChanged.AddListener(OnTimerTickChanged);
 
+            if (_livesToggle != null) _livesToggle.onValueChanged.AddListener(val => { _livesEnabled = val; UpdateModeUI(); });
+            if (_livesMinusBtn != null) _livesMinusBtn.onClick.AddListener(() => AdjustStartingLives(-1));
+            if (_livesPlusBtn != null) _livesPlusBtn.onClick.AddListener(() => AdjustStartingLives(1));
+            if (_bonusesToggle != null) _bonusesToggle.onValueChanged.AddListener(val => { _bonusesEnabled = val; if (!val) CloseBonusDropdown(); UpdateModeUI(); });
+            if (_rescueToggle != null) _rescueToggle.onValueChanged.AddListener(val => { _rescueModeEnabled = val; UpdateModeUI(); });
+            if (_btnBonusDropdown != null) _btnBonusDropdown.onClick.AddListener(ToggleBonusDropdown);
+            if (_btnBonusBlockerClose != null) _btnBonusBlockerClose.onClick.AddListener(CloseBonusDropdown);
+            if (_btnBonusDropdownDone != null) _btnBonusDropdownDone.onClick.AddListener(CloseBonusDropdown);
+            if (_btnBonusSelectAll != null) _btnBonusSelectAll.onClick.AddListener(() => { _enabledBonusesMask |= GetApplicableBonusMask(); SyncBonusCheckboxes(); UpdateModeUI(); });
+            if (_btnBonusClearAll != null) _btnBonusClearAll.onClick.AddListener(() => { _enabledBonusesMask = (int)BonusMask.None; SyncBonusCheckboxes(); UpdateModeUI(); });
+
+            BindBonusToggle(_bonusExtraLifeToggle, BonusMask.ExtraLife, () => _livesEnabled);
+            BindBonusToggle(_bonusShieldToggle, BonusMask.Shield, () => !_livesEnabled);
+            BindBonusToggle(_bonusAreaRevealToggle, BonusMask.AreaReveal, () => true);
+            BindBonusToggle(_bonusMineRadarToggle, BonusMask.MineRadar, () => true);
+            BindBonusToggle(_bonusScannerToggle, BonusMask.Scanner, () => true);
+            BindBonusToggle(_bonusExitCompassToggle, BonusMask.ExitCompass, () => _rescueModeEnabled);
+            BindBonusToggle(_bonusFreeHintToggle, BonusMask.FreeHint, () => true);
+
             if (_okButton != null) _okButton.onClick.AddListener(ApplyAndClose);
             if (_cancelButton != null) _cancelButton.onClick.AddListener(Hide);
             if (_closeButton != null) _closeButton.onClick.AddListener(Hide);
@@ -143,9 +195,172 @@ namespace Minesweeper.UI
 
                 if (_volumeSlider != null) _volumeSlider.value = GameController.Instance.Settings.SoundVolume;
                 if (_timerTickToggle != null) _timerTickToggle.isOn = GameController.Instance.Settings.TimerTickEnabled;
+
+                _livesEnabled = GameController.Instance.Settings.LivesEnabled;
+                _startingLives = Mathf.Clamp(GameController.Instance.Settings.StartingLives, GameModeOptions.MinStartingLives, GameModeOptions.MaxLives);
+                _bonusesEnabled = GameController.Instance.Settings.BonusesEnabled;
+                _rescueModeEnabled = GameController.Instance.Settings.RescueModeEnabled;
+                _enabledBonusesMask = GameController.Instance.Settings.EnabledBonusesMask;
+
+                if (_livesToggle != null) _livesToggle.SetIsOnWithoutNotify(_livesEnabled);
+                if (_bonusesToggle != null) _bonusesToggle.SetIsOnWithoutNotify(_bonusesEnabled);
+                if (_rescueToggle != null) _rescueToggle.SetIsOnWithoutNotify(_rescueModeEnabled);
+                SyncBonusCheckboxes();
             }
 
+            CloseBonusDropdown();
             UpdateUI();
+            UpdateModeUI();
+        }
+
+        private int GetApplicableBonusMask()
+        {
+            var mask = BonusMask.AreaReveal | BonusMask.MineRadar | BonusMask.Scanner | BonusMask.FreeHint;
+            mask |= _livesEnabled ? BonusMask.ExtraLife : BonusMask.Shield;
+            if (_rescueModeEnabled) mask |= BonusMask.ExitCompass;
+            return (int)mask;
+        }
+
+        private void BindBonusToggle(Toggle tgl, BonusMask bit, System.Func<bool> isApplicable)
+        {
+            if (tgl == null) return;
+            tgl.onValueChanged.AddListener(isOn =>
+            {
+                if (isApplicable != null && !isApplicable())
+                {
+                    tgl.SetIsOnWithoutNotify(false);
+                    return;
+                }
+                if (isOn) _enabledBonusesMask |= (int)bit;
+                else _enabledBonusesMask &= ~(int)bit;
+                UpdateModeUI();
+            });
+        }
+
+        private void SyncBonusCheckboxes()
+        {
+            SetBonusToggleState(_bonusExtraLifeToggle, BonusMask.ExtraLife, _livesEnabled);
+            SetBonusToggleState(_bonusShieldToggle, BonusMask.Shield, !_livesEnabled);
+            SetBonusToggleState(_bonusAreaRevealToggle, BonusMask.AreaReveal, true);
+            SetBonusToggleState(_bonusMineRadarToggle, BonusMask.MineRadar, true);
+            SetBonusToggleState(_bonusScannerToggle, BonusMask.Scanner, true);
+            SetBonusToggleState(_bonusExitCompassToggle, BonusMask.ExitCompass, _rescueModeEnabled);
+            SetBonusToggleState(_bonusFreeHintToggle, BonusMask.FreeHint, true);
+        }
+
+        private void SetBonusToggleState(Toggle tgl, BonusMask bit, bool applicable)
+        {
+            if (tgl == null) return;
+            tgl.interactable = applicable;
+            tgl.SetIsOnWithoutNotify(applicable && (_enabledBonusesMask & (int)bit) != 0);
+            var cg = tgl.GetComponent<CanvasGroup>();
+            if (cg != null)
+            {
+                cg.alpha = applicable ? 1f : 0.4f;
+                cg.blocksRaycasts = applicable;
+            }
+        }
+
+        private void ToggleBonusDropdown()
+        {
+            if (_bonusDropdownPanel == null) return;
+            bool next = !_bonusDropdownPanel.activeSelf;
+            if (next)
+            {
+                SyncBonusCheckboxes();
+                if (_bonusDropdownBlocker != null) _bonusDropdownBlocker.SetActive(true);
+                _bonusDropdownPanel.SetActive(true);
+                _bonusDropdownBlocker?.transform.SetAsLastSibling();
+                _bonusDropdownPanel.transform.SetAsLastSibling();
+            }
+            else
+            {
+                CloseBonusDropdown();
+            }
+        }
+
+        public void CloseBonusDropdown()
+        {
+            if (_bonusDropdownPanel != null) _bonusDropdownPanel.SetActive(false);
+            if (_bonusDropdownBlocker != null) _bonusDropdownBlocker.SetActive(false);
+        }
+
+        private void AdjustStartingLives(int delta)
+        {
+            _startingLives = Mathf.Clamp(_startingLives + delta, GameModeOptions.MinStartingLives, GameModeOptions.MaxLives);
+            UpdateModeUI();
+        }
+
+        private void UpdateModeUI()
+        {
+            if (_livesCountText != null)
+            {
+                _livesCountText.text = _startingLives.ToString();
+            }
+            if (_livesMinusBtn != null) _livesMinusBtn.interactable = _livesEnabled && _startingLives > GameModeOptions.MinStartingLives;
+            if (_livesPlusBtn != null) _livesPlusBtn.interactable = _livesEnabled && _startingLives < GameModeOptions.MaxLives;
+            if (_livesStepperContainer != null)
+            {
+                var cg = _livesStepperContainer.GetComponent<CanvasGroup>();
+                if (cg != null) cg.alpha = _livesEnabled ? 1f : 0.4f;
+            }
+
+            if (_btnBonusDropdown != null)
+            {
+                _btnBonusDropdown.interactable = _bonusesEnabled;
+                var cg = _btnBonusDropdown.GetComponent<CanvasGroup>();
+                if (cg != null) cg.alpha = _bonusesEnabled ? 1f : 0.45f;
+            }
+
+            // Собираем список реально активных бонусов для текущего сочетания режимов
+            var activeNames = new System.Collections.Generic.List<string>();
+            int totalApplicable = 0;
+            void Check(BonusMask bit, string label, bool applicable)
+            {
+                if (!applicable) return;
+                totalApplicable++;
+                if ((_enabledBonusesMask & (int)bit) != 0)
+                    activeNames.Add(label);
+            }
+
+            Check(BonusMask.ExtraLife, "жизнь", _livesEnabled);
+            Check(BonusMask.Shield, "щит", !_livesEnabled);
+            Check(BonusMask.AreaReveal, "импульс 3×3", true);
+            Check(BonusMask.MineRadar, "радар", true);
+            Check(BonusMask.Scanner, "лупа", true);
+            Check(BonusMask.ExitCompass, "компас", _rescueModeEnabled);
+            Check(BonusMask.FreeHint, "подсказка", true);
+
+            if (_bonusDropdownLabel != null)
+            {
+                _bonusDropdownLabel.text = $"Пул ({activeNames.Count}/{totalApplicable})";
+            }
+
+            SyncBonusCheckboxes();
+
+            if (_rescueHintText != null)
+            {
+                _rescueHintText.text = _rescueModeEnabled ? "Выход спрятан в дальней зоне" : "Найди скрытый выход на поле";
+                _rescueHintText.color = _rescueModeEnabled
+                    ? new Color(52f / 255f, 211f / 255f, 153f / 255f)
+                    : new Color(146f / 255f, 157f / 255f, 178f / 255f);
+            }
+
+            if (_modeSummaryText != null)
+            {
+                if (!_bonusesEnabled)
+                {
+                    _modeSummaryText.text = "Бонусы выключены";
+                }
+                else if (activeNames.Count == 0)
+                {
+                    _modeSummaryText.text = "Не выбрано ни одного бонуса";
+                }
+                else
+                {
+                    _modeSummaryText.text = "В пуле: " + string.Join(", ", activeNames);
+                }
+            }
         }
 
         /// <summary>Открывает диалог с выбранным пресетом «Особые параметры».</summary>
@@ -157,6 +372,7 @@ namespace Minesweeper.UI
 
         public void Hide()
         {
+            CloseBonusDropdown();
             if (_panel == null) _panel = gameObject;
             _panel.SetActive(false);
 
@@ -413,8 +629,10 @@ namespace Minesweeper.UI
 
         private void ApplyAndClose()
         {
+            CloseBonusDropdown();
             if (GameController.Instance != null)
             {
+                GameController.Instance.ApplyModeSettings(_livesEnabled, _startingLives, _bonusesEnabled, _rescueModeEnabled, _enabledBonusesMask);
                 GameController.Instance.StartNewGame(_selectedLevel, _customW, _customH, _customM);
             }
             Hide();

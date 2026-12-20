@@ -86,14 +86,24 @@ namespace Minesweeper.UI
 
                 if (_difficultyText != null && gc.CurrentDifficulty != null)
                 {
-                    _difficultyText.text = $"{gc.CurrentDifficulty.Width}×{gc.CurrentDifficulty.Height} • {gc.CurrentDifficulty.Mines}м";
+                    string modeTag = gc.LastVictoryByExit ? " • Выход найден!" : "";
+                    _difficultyText.text = $"{gc.CurrentDifficulty.Width}×{gc.CurrentDifficulty.Height} • {gc.CurrentDifficulty.Mines}м{modeTag}";
                 }
 
+                bool hasModifiers = gc.HasActiveModifiers;
                 bool isRecord = gc.CheckHighScoreEligibility();
                 if (_recordStatusText != null)
                 {
-                    _recordStatusText.text = isRecord ? "Новый!" : "—";
-                    _recordStatusText.color = isRecord ? new Color(52f / 255f, 211f / 255f, 153f / 255f) : new Color(148f / 255f, 163f / 255f, 184f / 255f);
+                    if (hasModifiers)
+                    {
+                        _recordStatusText.text = "Спецрежим";
+                        _recordStatusText.color = new Color(56f / 255f, 189f / 255f, 248f / 255f);
+                    }
+                    else
+                    {
+                        _recordStatusText.text = isRecord ? "Новый!" : "—";
+                        _recordStatusText.color = isRecord ? new Color(52f / 255f, 211f / 255f, 153f / 255f) : new Color(148f / 255f, 163f / 255f, 184f / 255f);
+                    }
                 }
 
                 if (_callsignInput != null)
@@ -104,11 +114,11 @@ namespace Minesweeper.UI
 
                 if (_saveRecordButton != null)
                 {
-                    _saveRecordButton.interactable = true;
+                    _saveRecordButton.interactable = !hasModifiers;
                 }
                 if (_saveButtonText != null)
                 {
-                    _saveButtonText.text = "Сохранить результат";
+                    _saveButtonText.text = hasModifiers ? "Без рекорда (мод.)" : "Сохранить результат";
                 }
             }
         }

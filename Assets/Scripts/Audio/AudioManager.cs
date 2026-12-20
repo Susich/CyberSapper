@@ -102,6 +102,10 @@ namespace Minesweeper.Audio
             _clips[SoundType.Victory] = CreateVictoryClip();
             _clips[SoundType.TimerTick] = CreateTimerTickClip();
             _clips[SoundType.Hint] = CreateHintClip();
+            _clips[SoundType.Bonus] = CreateBonusClip();
+            _clips[SoundType.ShieldBreak] = CreateShieldBreakClip();
+            _clips[SoundType.Scanner] = CreateScannerClip();
+            _clips[SoundType.ExitFound] = CreateExitFoundClip();
         }
 
         private AudioClip CreateClickClip()
@@ -281,6 +285,95 @@ namespace Minesweeper.Audio
             }
 
             var clip = AudioClip.Create("Hint", totalSamples, 1, sampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip CreateBonusClip()
+        {
+            int sampleRate = 44100;
+            float duration = 0.24f;
+            int totalSamples = (int)(sampleRate * duration);
+            float[] data = new float[totalSamples];
+            float[] notes = { 659.25f, 880f, 1174.66f };
+            float noteDur = duration / notes.Length;
+
+            for (int i = 0; i < totalSamples; i++)
+            {
+                float t = (float)i / sampleRate;
+                int idx = Mathf.Min((int)(t / noteDur), notes.Length - 1);
+                float nt = t - idx * noteDur;
+                float env = Mathf.Exp(-nt * 22f) * Mathf.Clamp01(nt / 0.005f);
+                data[i] = Mathf.Sin(2f * Mathf.PI * notes[idx] * t) * env * 0.5f;
+            }
+
+            var clip = AudioClip.Create("Bonus", totalSamples, 1, sampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip CreateShieldBreakClip()
+        {
+            int sampleRate = 44100;
+            float duration = 0.35f;
+            int totalSamples = (int)(sampleRate * duration);
+            float[] data = new float[totalSamples];
+
+            for (int i = 0; i < totalSamples; i++)
+            {
+                float t = (float)i / sampleRate;
+                float freq = Mathf.Lerp(920f, 180f, t / duration);
+                float env = Mathf.Exp(-t * 9f);
+                float mod = Mathf.Sin(2f * Mathf.PI * 55f * t) * 0.5f + 0.5f;
+                data[i] = Mathf.Sin(2f * Mathf.PI * freq * t) * env * (0.45f + 0.3f * mod);
+            }
+
+            var clip = AudioClip.Create("ShieldBreak", totalSamples, 1, sampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip CreateScannerClip()
+        {
+            int sampleRate = 44100;
+            float duration = 0.22f;
+            int totalSamples = (int)(sampleRate * duration);
+            float[] data = new float[totalSamples];
+
+            for (int i = 0; i < totalSamples; i++)
+            {
+                float t = (float)i / sampleRate;
+                float freq = Mathf.Lerp(1200f, 2200f, t / duration);
+                float env = Mathf.Exp(-t * 14f) * Mathf.Clamp01(t / 0.01f);
+                data[i] = Mathf.Sin(2f * Mathf.PI * freq * t) * env * 0.45f;
+            }
+
+            var clip = AudioClip.Create("Scanner", totalSamples, 1, sampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip CreateExitFoundClip()
+        {
+            int sampleRate = 44100;
+            float duration = 0.9f;
+            int totalSamples = (int)(sampleRate * duration);
+            float[] data = new float[totalSamples];
+            float[] notes = { 587.33f, 739.99f, 880f, 1174.66f, 1479.98f };
+            float noteDur = 0.16f;
+
+            for (int i = 0; i < totalSamples; i++)
+            {
+                float t = (float)i / sampleRate;
+                int idx = Mathf.Min((int)(t / noteDur), notes.Length - 1);
+                float nt = t - idx * noteDur;
+                float env = idx == notes.Length - 1 ? Mathf.Exp(-nt * 3.5f) : Mathf.Exp(-nt * 10f);
+                float wave = Mathf.Sin(2f * Mathf.PI * notes[idx] * t) * 0.6f +
+                             Mathf.Sin(2f * Mathf.PI * notes[idx] * 2f * t) * 0.2f;
+                data[i] = wave * env * 0.5f;
+            }
+
+            var clip = AudioClip.Create("ExitFound", totalSamples, 1, sampleRate, false);
             clip.SetData(data, 0);
             return clip;
         }

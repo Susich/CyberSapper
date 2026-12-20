@@ -36,6 +36,14 @@ namespace Minesweeper.UI
         public Sprite FlagSprite;
         public Sprite MineSprite;
         public Sprite FalseFlagSprite;
+        public Sprite ExitSprite;
+        public Sprite HeartSprite;
+        public Sprite ShieldSprite;
+        public Sprite PulseSprite;
+        public Sprite RadarSprite;
+        public Sprite LoupeSprite;
+        public Sprite CompassSprite;
+        public Sprite HintSprite;
         public TMPro.TMP_FontAsset FontAsset;
 
         private CellView[,] _cellViews;
@@ -53,6 +61,7 @@ namespace Minesweeper.UI
                 GameController.Instance.OnMultipleCellsUpdated += OnMultipleCellsUpdated;
                 GameController.Instance.OnDetonated += OnDetonated;
                 GameController.Instance.OnHintGiven += OnHintGiven;
+                GameController.Instance.OnCompassActivated += OnCompassActivated;
 
                 if (GameController.Instance.CurrentDifficulty != null)
                 {
@@ -71,6 +80,25 @@ namespace Minesweeper.UI
                 GameController.Instance.OnMultipleCellsUpdated -= OnMultipleCellsUpdated;
                 GameController.Instance.OnDetonated -= OnDetonated;
                 GameController.Instance.OnHintGiven -= OnHintGiven;
+                GameController.Instance.OnCompassActivated -= OnCompassActivated;
+            }
+        }
+
+        private void OnCompassActivated(CellData exitCell, string directionLabel, int distance)
+        {
+            if (exitCell == null || _cellViews == null) return;
+
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    int nx = exitCell.X + dx;
+                    int ny = exitCell.Y + dy;
+                    if (nx >= 0 && nx < _currentWidth && ny >= 0 && ny < _currentHeight)
+                    {
+                        _cellViews[nx, ny]?.HighlightCompass(4.5f);
+                    }
+                }
             }
         }
 
@@ -108,6 +136,18 @@ namespace Minesweeper.UI
             MineSprite = mine;
             FalseFlagSprite = falseFlag;
             FontAsset = font;
+        }
+
+        public void ConfigureBonusSprites(Sprite exit, Sprite heart, Sprite shield, Sprite pulse, Sprite radar, Sprite loupe, Sprite compass, Sprite hint)
+        {
+            ExitSprite = exit;
+            HeartSprite = heart;
+            ShieldSprite = shield;
+            PulseSprite = pulse;
+            RadarSprite = radar;
+            LoupeSprite = loupe;
+            CompassSprite = compass;
+            HintSprite = hint;
         }
 
         public void SetCellPrefab(GameObject prefab)
@@ -165,6 +205,7 @@ namespace Minesweeper.UI
                     cellObj.SetActive(true);
 
                     var cellView = cellObj.GetComponent<CellView>();
+                    cellView.ConfigureBonusSprites(ExitSprite, HeartSprite, ShieldSprite, PulseSprite, RadarSprite, LoupeSprite, CompassSprite, HintSprite);
                     cellView.Initialize(x, y, cellSize);
                     _cellViews[x, y] = cellView;
                 }
@@ -201,7 +242,7 @@ namespace Minesweeper.UI
             // Консольная панель прижимается к минному полю, чтобы HUD сохранял пропорции макета.
             if (_consoleFrame != null)
             {
-                float deckW = Mathf.Clamp(totalGridW + 84f * UI_SCALE, 700f * UI_SCALE, 1344f * UI_SCALE);
+                float deckW = Mathf.Clamp(totalGridW + 84f * UI_SCALE, 790f * UI_SCALE, 1344f * UI_SCALE);
                 var frameRt = _consoleFrame;
                 frameRt.sizeDelta = new Vector2(deckW, frameRt.sizeDelta.y);
             }
@@ -265,6 +306,21 @@ namespace Minesweeper.UI
             iconImg.raycastTarget = false;
             iconImg.preserveAspect = true;
             iconGo.SetActive(false);
+
+            // Маленький бейдж бонуса (в правом верхнем углу, чтобы не перекрывать цифру)
+            var badgeGo = new GameObject("BonusBadge", typeof(RectTransform), typeof(Image));
+            badgeGo.transform.SetParent(go.transform, false);
+            var badgeRt = badgeGo.GetComponent<RectTransform>();
+            badgeRt.anchorMin = new Vector2(1f, 1f);
+            badgeRt.anchorMax = new Vector2(1f, 1f);
+            badgeRt.pivot = new Vector2(1f, 1f);
+            badgeRt.anchoredPosition = new Vector2(-2f, -2f);
+            badgeRt.sizeDelta = new Vector2(12f, 12f);
+            var badgeImg = badgeGo.GetComponent<Image>();
+            badgeImg.raycastTarget = false;
+            badgeImg.preserveAspect = true;
+            badgeGo.SetActive(false);
+            cellView.SetBonusBadgeImage(badgeImg);
 
             // Дочерний объект текста с числом
             var textGo = new GameObject("NumberText", typeof(RectTransform), typeof(TMPro.TextMeshProUGUI));

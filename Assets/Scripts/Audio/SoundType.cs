@@ -9,6 +9,10 @@ namespace Minesweeper.Audio
         Explosion,
         Victory,
         TimerTick,
-        Hint
+        Hint,
+        Bonus,
+        ShieldBreak,
+        Scanner,
+        ExitFound
     }
 }

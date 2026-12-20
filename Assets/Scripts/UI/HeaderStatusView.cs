@@ -15,9 +15,27 @@ namespace Minesweeper.UI
         [SerializeField] private Button _btnRestart;
         [SerializeField] private Button _btnPause;
         [SerializeField] private Button _btnHint;
+        [SerializeField] private Button _btnScanner;
         [SerializeField] private TextMeshProUGUI _pauseText;
         [SerializeField] private Image _pauseIcon;
         [SerializeField] private Image _hintIcon;
+        [SerializeField] private Image _scannerIcon;
+        [SerializeField] private TextMeshProUGUI _scannerText;
+
+        [Header("Sprint 2 Mode HUD")]
+        [SerializeField] private GameObject _livesContainer;
+        [SerializeField] private Image[] _heartIcons;
+        [SerializeField] private GameObject _shieldBadge;
+        [SerializeField] private TextMeshProUGUI _shieldCountText;
+        [SerializeField] private GameObject _rescueBadge;
+        [SerializeField] private TextMeshProUGUI _rescueStatusText;
+
+        [Header("Status Toast")]
+        [SerializeField] private GameObject _toastContainer;
+        [SerializeField] private TextMeshProUGUI _toastText;
+        [SerializeField] private Image _toastBg;
+
+        private Coroutine _toastCoroutine;
 
         [Header("Bottom Deck Status Info")]
         [SerializeField] private TextMeshProUGUI _flagsCountText;
@@ -41,6 +59,8 @@ namespace Minesweeper.UI
             if (_btnRestart != null) _btnRestart.onClick.AddListener(OnRestartClicked);
             if (_btnPause != null) _btnPause.onClick.AddListener(OnPauseClicked);
             if (_btnHint != null) _btnHint.onClick.AddListener(OnHintClicked);
+            if (_btnScanner != null) _btnScanner.onClick.AddListener(OnScannerClicked);
+            if (_toastContainer != null) _toastContainer.SetActive(false);
         }
 
         private void Start()
@@ -51,6 +71,12 @@ namespace Minesweeper.UI
                 GameController.Instance.OnTimerChanged += UpdateTimerDisplay;
                 GameController.Instance.OnGameInitialized += UpdateDifficultyDisplay;
                 GameController.Instance.OnGameStatusChanged += UpdateGameStatus;
+                GameController.Instance.OnLivesChanged += UpdateLivesDisplay;
+                GameController.Instance.OnShieldChanged += UpdateShieldDisplay;
+                GameController.Instance.OnScannerChanged += UpdateScannerDisplay;
+                GameController.Instance.OnCompassActivated += OnCompassActivated;
+                GameController.Instance.OnStatusToast += ShowToast;
+                GameController.Instance.OnBoardReset += OnBoardResetUI;
 
                 UpdateMineDisplay(GameController.Instance.RemainingMines);
                 UpdateTimerDisplay(GameController.Instance.ElapsedSeconds);
@@ -58,6 +84,10 @@ namespace Minesweeper.UI
                 {
                     UpdateDifficultyDisplay(GameController.Instance.CurrentDifficulty);
                 }
+                UpdateLivesDisplay(GameController.Instance.CurrentLives, GameController.Instance.ActiveOptions != null && GameController.Instance.ActiveOptions.LivesEnabled);
+                UpdateShieldDisplay(GameController.Instance.ShieldCharges);
+                UpdateScannerDisplay(GameController.Instance.ScannerCharges, GameController.Instance.IsScannerActive);
+                UpdateRescueBadge();
                 UpdateGameStatus(GameController.Instance.Status);
             }
         }
@@ -70,7 +100,135 @@ namespace Minesweeper.UI
                 GameController.Instance.OnTimerChanged -= UpdateTimerDisplay;
                 GameController.Instance.OnGameInitialized -= UpdateDifficultyDisplay;
                 GameController.Instance.OnGameStatusChanged -= UpdateGameStatus;
+                GameController.Instance.OnLivesChanged -= UpdateLivesDisplay;
+                GameController.Instance.OnShieldChanged -= UpdateShieldDisplay;
+                GameController.Instance.OnScannerChanged -= UpdateScannerDisplay;
+                GameController.Instance.OnCompassActivated -= OnCompassActivated;
+                GameController.Instance.OnStatusToast -= ShowToast;
+                GameController.Instance.OnBoardReset -= OnBoardResetUI;
             }
+        }
+
+        private void OnBoardResetUI()
+        {
+            if (_toastContainer != null) _toastContainer.SetActive(false);
+            UpdateRescueBadge();
+        }
+
+        public void UpdateLivesDisplay(int lives, bool enabled)
+        {
+            if (_livesContainer != null)
+            {
+                _livesContainer.SetActive(enabled);
+            }
+            if (!enabled || _heartIcons == null) return;
+
+            for (int i = 0; i < _heartIcons.Length; i++)
+            {
+                if (_heartIcons[i] == null) continue;
+                bool alive = i < lives;
+                _heartIcons[i].color = alive
+                    ? new Color(244f / 255f, 63f / 255f, 94f / 255f, 1f)
+                    : new Color(100f / 255f, 116f / 255f, 139f / 255f, 0.25f);
+            }
+        }
+
+        public void UpdateShieldDisplay(int charges)
+        {
+            if (_shieldBadge != null)
+            {
+                bool show = charges > 0 && (GameController.Instance == null || GameController.Instance.ActiveOptions == null || !GameController.Instance.ActiveOptions.LivesEnabled);
+                _shieldBadge.SetActive(show);
+            }
+            if (_shieldCountText != null)
+            {
+                _shieldCountText.text = $"×{charges}";
+            }
+        }
+
+        public void UpdateScannerDisplay(int charges, bool isActive)
+        {
+            var opts = GameController.Instance != null ? GameController.Instance.ActiveOptions : null;
+            bool scannerPossible = opts != null && opts.BonusesEnabled && opts.IsBonusAllowed(BonusType.Scanner);
+            bool showButton = charges > 0 || scannerPossible;
+            if (_btnScanner != null)
+            {
+                _btnScanner.gameObject.SetActive(showButton);
+                bool canUse = charges > 0 && GameController.Instance != null && GameController.Instance.Status == GameStatus.InProgress;
+                _btnScanner.interactable = canUse;
+                var img = _btnScanner.GetComponent<Image>();
+                if (img != null)
+                {
+                    img.color = isActive
+                        ? new Color(192f / 255f, 132f / 255f, 252f / 255f, 0.95f)
+                        : Color.white;
+                }
+            }
+            if (_scannerText != null)
+            {
+                _scannerText.text = isActive ? $"Лупа • ВКЛ ({charges})" : $"Лупа ×{charges}";
+            }
+            if (_scannerIcon != null)
+            {
+                _scannerIcon.color = charges > 0 ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+            }
+        }
+
+        private void UpdateRescueBadge()
+        {
+            bool isRescue = GameController.Instance != null && GameController.Instance.ActiveOptions != null && GameController.Instance.ActiveOptions.RescueModeEnabled;
+            if (_rescueBadge != null)
+            {
+                _rescueBadge.SetActive(isRescue);
+            }
+            if (_rescueStatusText != null && isRescue)
+            {
+                if (!string.IsNullOrEmpty(GameController.Instance.LastCompassDirection) && GameController.Instance.LastCompassDistance >= 0)
+                {
+                    _rescueStatusText.text = $"ВЫХОД: {GameController.Instance.LastCompassDirection} ({GameController.Instance.LastCompassDistance})";
+                }
+                else
+                {
+                    _rescueStatusText.text = "ВЫХОД: СКРЫТ";
+                }
+            }
+        }
+
+        private void OnCompassActivated(CellData exitCell, string directionLabel, int distance)
+        {
+            if (_rescueBadge != null) _rescueBadge.SetActive(true);
+            if (_rescueStatusText != null)
+            {
+                _rescueStatusText.text = $"ВЫХОД: {directionLabel} ({distance})";
+            }
+        }
+
+        public void ShowToast(string message, Color accentColor)
+        {
+            if (_toastContainer == null || _toastText == null) return;
+            _toastText.text = message;
+            _toastText.color = accentColor;
+            if (_toastBg != null)
+            {
+                _toastBg.color = new Color(10f / 255f, 14f / 255f, 23f / 255f, 0.92f);
+            }
+            _toastContainer.SetActive(true);
+
+            if (_toastCoroutine != null)
+            {
+                StopCoroutine(_toastCoroutine);
+            }
+            if (gameObject.activeInHierarchy)
+            {
+                _toastCoroutine = StartCoroutine(HideToastAfterDelay(2.6f));
+            }
+        }
+
+        private System.Collections.IEnumerator HideToastAfterDelay(float seconds)
+        {
+            yield return new WaitForSeconds(seconds);
+            if (_toastContainer != null) _toastContainer.SetActive(false);
+            _toastCoroutine = null;
         }
 
         public void UpdateMineDisplay(int remainingMines)
@@ -140,6 +298,11 @@ namespace Minesweeper.UI
             if (_hintIcon != null)
             {
                 _hintIcon.color = canHint ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+            }
+            if (GameController.Instance != null)
+            {
+                UpdateScannerDisplay(GameController.Instance.ScannerCharges, GameController.Instance.IsScannerActive);
+                UpdateRescueBadge();
             }
 
             if (_statusLabel != null && _statusDot != null)
@@ -249,6 +412,14 @@ namespace Minesweeper.UI
             if (GameController.Instance != null)
             {
                 GameController.Instance.GiveHint();
+            }
+        }
+
+        private void OnScannerClicked()
+        {
+            if (GameController.Instance != null)
+            {
+                GameController.Instance.ToggleScannerMode();
             }
         }
     }

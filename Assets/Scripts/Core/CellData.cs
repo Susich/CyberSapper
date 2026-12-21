@@ -14,6 +14,7 @@ namespace Minesweeper.Core
         public bool BonusCollected = false;
         public bool IsExit = false;
         public bool IsScannedMine = false;
+        public float RevealedAtTime = -1f;
 
         public CellData(int x, int y)
         {
@@ -26,6 +27,7 @@ namespace Minesweeper.Core
             BonusCollected = false;
             IsExit = false;
             IsScannedMine = false;
+            RevealedAtTime = -1f;
         }
 
         public bool IsClosed => State == CellState.Closed;

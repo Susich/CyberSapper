@@ -21,5 +21,9 @@ namespace Minesweeper.Storage
         public bool BonusesEnabled = false;
         public bool RescueModeEnabled = false;
         public int EnabledBonusesMask = (int)BonusMask.All;
+
+        // Модификатор спринта 3: «Туман войны»
+        public bool FogOfWarEnabled = false;
+        public int FogFadeSeconds = GameModeOptions.DefaultFogFadeSeconds;
     }
 }

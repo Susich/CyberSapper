@@ -21,6 +21,7 @@ namespace Minesweeper.UI
         public ThemePalette CyberPalette;
         public ThemePalette ClassicPalette;
         public ThemePalette ChristmasPalette;
+        public ThemePalette LiquidGlassPalette;
 
         [Header("Core References")]
         [SerializeField] private Camera _mainCamera;
@@ -131,6 +132,7 @@ namespace Minesweeper.UI
             {
                 case ThemeType.Classic: return ClassicPalette;
                 case ThemeType.MerryChristmas: return ChristmasPalette;
+                case ThemeType.LiquidGlass: return LiquidGlassPalette;
                 default: return CyberPalette;
             }
         }
@@ -143,6 +145,8 @@ namespace Minesweeper.UI
                 ClassicPalette = ThemePalette.CreateClassic();
             if (ChristmasPalette == null || ChristmasPalette.NumberColors == null || ChristmasPalette.NumberColors.Length < 8)
                 ChristmasPalette = ThemePalette.CreateChristmas();
+            if (LiquidGlassPalette == null || LiquidGlassPalette.NumberColors == null || LiquidGlassPalette.NumberColors.Length < 8)
+                LiquidGlassPalette = ThemePalette.CreateLiquidGlass();
         }
 
         public void SetChristmasObjects(GameObject[] objs)
@@ -263,6 +267,7 @@ namespace Minesweeper.UI
                 var tr = img.transform;
                 if (IsChristmasDecorNode(tr)) continue;
                 if (IsInside(tr, "GridContainer")) continue;
+                if (IsInside(tr, "SettingsTabBar") && tr.name != "SettingsTabBar") continue;
                 if (tr.name == "StatusLed")
                 {
                     _accentImages.Add(img);
@@ -437,6 +442,7 @@ namespace Minesweeper.UI
                 if (tmp == null) continue;
                 var tr = tmp.transform;
                 if (IsInside(tr, "GridContainer")) continue;
+                if (IsInside(tr, "SettingsTabBar")) continue;
                 if (IsInside(tr, "RowsContainer")) continue; // Строки таблицы рекордов стилизуются динамически
 
                 RecordText(tmp);
@@ -505,9 +511,23 @@ namespace Minesweeper.UI
 
             bool isCyber = theme == ThemeType.Cyber;
 
-            // 1. Камера и фон
+            // 1. Камера и фон (с поддержкой обоев темы, например Liquid Glass)
             if (_mainCamera != null) _mainCamera.backgroundColor = palette.Background;
-            if (_canvasBackground != null) _canvasBackground.color = palette.Background;
+            if (_canvasBackground != null)
+            {
+                if (palette.BackgroundWallpaper != null)
+                {
+                    _canvasBackground.sprite = palette.BackgroundWallpaper;
+                    _canvasBackground.type = Image.Type.Simple;
+                    _canvasBackground.preserveAspect = false;
+                    _canvasBackground.color = Color.white;
+                }
+                else
+                {
+                    _canvasBackground.sprite = null;
+                    _canvasBackground.color = palette.Background;
+                }
+            }
 
             // 2. Панели и полосы
             ApplySpriteSet(_deckPanelImages, palette.PanelDeck, isCyber);

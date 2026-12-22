@@ -63,6 +63,7 @@ namespace Minesweeper.UI
         public Color[] NumberColors = new Color[8];
 
         [Header("Sprites (Panels & Controls)")]
+        public Sprite BackgroundWallpaper;
         public Sprite PanelDeck;
         public Sprite PanelModal;
         public Sprite PanelDanger;
@@ -318,6 +319,74 @@ namespace Minesweeper.UI
                 RowRank2Bg = new Color(18f / 255f, 46f / 255f, 56f / 255f, 0.92f),
                 RowRank3Bg = new Color(46f / 255f, 22f / 255f, 30f / 255f, 0.92f),
                 RowDefaultBg = new Color(14f / 255f, 34f / 255f, 44f / 255f, 0.82f),
+            };
+        }
+
+        public static ThemePalette CreateLiquidGlass()
+        {
+            return new ThemePalette
+            {
+                Type = ThemeType.LiquidGlass,
+                DisplayName = "Liquid Glass",
+                Background = Hex("#DCE5F0"),         // Прохладная дневная дымка как запасной фон
+                TopBar = new Color(1f, 1f, 1f, 0.68f),
+                BottomBar = new Color(1f, 1f, 1f, 0.62f),
+                SurfaceLowest = new Color(1f, 1f, 1f, 0.56f),
+                SurfaceLow = new Color(1f, 1f, 1f, 0.44f),
+                Surface = new Color(1f, 1f, 1f, 0.72f),
+                SurfaceHigh = new Color(0.91f, 0.94f, 0.98f, 0.82f),
+                Outline = new Color(28f / 255f, 28f / 255f, 30f / 255f, 0.14f),
+                TextPrimary = Hex("#1C1C1E"),        // Основной текст в стиле Apple
+                TextSecondary = Hex("#636366"),      // Вторичный текст в стиле Apple
+                TextOnAccent = Color.white,
+                TextOnDanger = Color.white,
+                TextCounterMines = Hex("#D70015"),   // Системный красный
+                TextCounterTimer = Hex("#007AFF"),   // Системный синий Apple
+                Accent = Hex("#007AFF"),
+                AccentSoft = new Color(0f, 122f / 255f, 1f, 0.12f),
+                SecondaryAccent = Hex("#5856D6"),
+                StatusInProgress = Hex("#007AFF"),
+                StatusVictory = Hex("#248A3D"),
+                StatusDefeat = Hex("#D70015"),
+                StatusPaused = Hex("#B45309"),
+                ModalBackdrop = new Color(0.76f, 0.82f, 0.90f, 0.42f),
+                MenuBg = new Color(0.97f, 0.98f, 1f, 0.92f),
+                MenuText = Hex("#1C1C1E"),
+                MenuMuted = Hex("#636366"),
+                MenuAccent = Hex("#007AFF"),
+                TabActiveFallback = new Color(1f, 1f, 1f, 0.92f),
+                TabInactiveFallback = new Color(1f, 1f, 1f, 0.0f),
+                CardActiveBg = new Color(0.94f, 0.97f, 1f, 0.94f),
+                CardInactiveBg = new Color(1f, 1f, 1f, 0.62f),
+                DensityLow = Hex("#007AFF"),
+                DensityOptimal = Hex("#248A3D"),
+                DensityHigh = Hex("#B45309"),
+                DensityExtreme = Hex("#D70015"),
+                ToastBg = new Color(1f, 1f, 1f, 0.92f),
+                SliderTrack = new Color(28f / 255f, 28f / 255f, 30f / 255f, 0.16f),
+                ToggleBg = new Color(1f, 1f, 1f, 0.90f),
+                HintColor = Hex("#F59E0B"),
+                HintPulseColor = Hex("#FDE68A"),
+                CompassColor = Hex("#30D158"),
+                ExitBgColor = new Color(48f / 255f, 209f / 255f, 88f / 255f, 0.78f),
+                NumberColors = new[]
+                {
+                    Hex("#007AFF"), // 1 системный синий
+                    Hex("#248A3D"), // 2 системный зелёный
+                    Hex("#D70015"), // 3 системный красный
+                    Hex("#5856D6"), // 4 системный индиго
+                    Hex("#9A3412"), // 5 тёплая сиена
+                    Hex("#0E7490"), // 6 глубокий бирюзовый
+                    Hex("#1C1C1E"), // 7 графитовый
+                    Hex("#636366"), // 8 серо-синий
+                },
+                IsLightTheme = true,
+                UseChristmasDecorations = false,
+                ClassicRedCounters = false,
+                RowRank1Bg = new Color(1f, 0.95f, 0.78f, 0.85f),
+                RowRank2Bg = new Color(0.89f, 0.95f, 1f, 0.85f),
+                RowRank3Bg = new Color(0.95f, 0.92f, 0.90f, 0.85f),
+                RowDefaultBg = new Color(1f, 1f, 1f, 0.68f),
             };
         }
     }

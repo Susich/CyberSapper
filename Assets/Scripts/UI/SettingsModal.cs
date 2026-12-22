@@ -92,13 +92,29 @@ namespace Minesweeper.UI
         [SerializeField] private Button _closeButton;
         [SerializeField] private Button _headerCloseButton;
 
+        [Header("Settings Navigation Tabs")]
+        [SerializeField] private Button _tabBoardBtn;
+        [SerializeField] private Button _tabModesBtn;
+        [SerializeField] private Button _tabAppearanceBtn;
+        [SerializeField] private Image _tabBoardBg;
+        [SerializeField] private Image _tabModesBg;
+        [SerializeField] private Image _tabAppearanceBg;
+        [SerializeField] private TextMeshProUGUI _tabBoardLabel;
+        [SerializeField] private TextMeshProUGUI _tabModesLabel;
+        [SerializeField] private TextMeshProUGUI _tabAppearanceLabel;
+        [SerializeField] private GameObject _boardTabContent;
+        [SerializeField] private GameObject _modesTabContent;
+        [SerializeField] private GameObject _appearanceTabContent;
+
         [Header("Theme Selector")]
         [SerializeField] private Button _btnThemeCyber;
         [SerializeField] private Button _btnThemeClassic;
         [SerializeField] private Button _btnThemeChristmas;
+        [SerializeField] private Button _btnThemeGlass;
         [SerializeField] private Image _indicatorThemeCyber;
         [SerializeField] private Image _indicatorThemeClassic;
         [SerializeField] private Image _indicatorThemeChristmas;
+        [SerializeField] private Image _indicatorThemeGlass;
 
         [Header("Preset Card Sprites")]
         public Sprite ActiveCardSprite;
@@ -107,6 +123,7 @@ namespace Minesweeper.UI
         private DifficultyLevel _selectedLevel = DifficultyLevel.Beginner;
         private ThemeType _selectedTheme = ThemeType.Cyber;
         private ThemeType _initialTheme = ThemeType.Cyber;
+        private int _activeSettingsTab = 0;
         private Sprite _cyberActiveCardSprite;
         private Sprite _cyberNormalCardSprite;
         private int _customW = 16;
@@ -143,9 +160,14 @@ namespace Minesweeper.UI
             if (_btnExpert != null) _btnExpert.onClick.AddListener(() => SelectDifficulty(DifficultyLevel.Expert));
             if (_btnCustom != null) _btnCustom.onClick.AddListener(() => SelectDifficulty(DifficultyLevel.Custom));
 
+            if (_tabBoardBtn != null) _tabBoardBtn.onClick.AddListener(() => SwitchSettingsTab(0));
+            if (_tabModesBtn != null) _tabModesBtn.onClick.AddListener(() => SwitchSettingsTab(1));
+            if (_tabAppearanceBtn != null) _tabAppearanceBtn.onClick.AddListener(() => SwitchSettingsTab(2));
+
             if (_btnThemeCyber != null) _btnThemeCyber.onClick.AddListener(() => SelectTheme(ThemeType.Cyber));
             if (_btnThemeClassic != null) _btnThemeClassic.onClick.AddListener(() => SelectTheme(ThemeType.Classic));
             if (_btnThemeChristmas != null) _btnThemeChristmas.onClick.AddListener(() => SelectTheme(ThemeType.MerryChristmas));
+            if (_btnThemeGlass != null) _btnThemeGlass.onClick.AddListener(() => SelectTheme(ThemeType.LiquidGlass));
 
             if (_widthMinus != null) _widthMinus.onClick.AddListener(() => AdjustWidth(-1));
             if (_widthPlus != null) _widthPlus.onClick.AddListener(() => AdjustWidth(1));
@@ -244,8 +266,61 @@ namespace Minesweeper.UI
             }
 
             CloseBonusDropdown();
+            SwitchSettingsTab(_activeSettingsTab);
             UpdateUI();
             UpdateModeUI();
+        }
+
+        public void SwitchSettingsTab(int tabIndex)
+        {
+            _activeSettingsTab = Mathf.Clamp(tabIndex, 0, 2);
+            if (_boardTabContent != null) _boardTabContent.SetActive(_activeSettingsTab == 0);
+            if (_modesTabContent != null) _modesTabContent.SetActive(_activeSettingsTab == 1);
+            if (_appearanceTabContent != null) _appearanceTabContent.SetActive(_activeSettingsTab == 2);
+
+            UpdateSettingsTabVisual(_tabBoardBg, _tabBoardLabel, _activeSettingsTab == 0);
+            UpdateSettingsTabVisual(_tabModesBg, _tabModesLabel, _activeSettingsTab == 1);
+            UpdateSettingsTabVisual(_tabAppearanceBg, _tabAppearanceLabel, _activeSettingsTab == 2);
+        }
+
+        private void UpdateSettingsTabVisual(Image bg, TextMeshProUGUI label, bool active)
+        {
+            var pal = ThemeManager.CurrentPalette;
+            if (bg != null)
+            {
+                if (active)
+                {
+                    if (pal != null && pal.TabActive != null && pal.Type == ThemeType.LiquidGlass)
+                    {
+                        bg.sprite = pal.TabActive;
+                        bg.type = Image.Type.Sliced;
+                        bg.color = Color.white;
+                    }
+                    else
+                    {
+                        bg.sprite = null;
+                        bg.color = pal != null ? pal.TabActiveFallback : new Color(0f, 242f / 255f, 254f / 255f, 0.22f);
+                    }
+                }
+                else
+                {
+                    bg.sprite = null;
+                    bg.color = new Color(1f, 1f, 1f, 0f);
+                }
+            }
+            if (label != null)
+            {
+                if (pal != null)
+                {
+                    label.color = active
+                        ? (pal.IsLightTheme ? pal.TextPrimary : pal.Accent)
+                        : pal.TextSecondary;
+                }
+                else
+                {
+                    label.color = active ? ColorActiveBorder : new Color(146f / 255f, 157f / 255f, 178f / 255f);
+                }
+            }
         }
 
         private int GetApplicableBonusMask()
@@ -431,6 +506,7 @@ namespace Minesweeper.UI
         public void ShowCustom()
         {
             Show();
+            SwitchSettingsTab(0);
             SelectDifficulty(DifficultyLevel.Custom);
         }
 
@@ -452,6 +528,9 @@ namespace Minesweeper.UI
             }
 
             _selectedTheme = palette.Type;
+            UpdateSettingsTabVisual(_tabBoardBg, _tabBoardLabel, _activeSettingsTab == 0);
+            UpdateSettingsTabVisual(_tabModesBg, _tabModesLabel, _activeSettingsTab == 1);
+            UpdateSettingsTabVisual(_tabAppearanceBg, _tabAppearanceLabel, _activeSettingsTab == 2);
             UpdateUI();
             UpdateModeUI();
         }
@@ -637,6 +716,7 @@ namespace Minesweeper.UI
             UpdatePresetButtonState(_btnThemeCyber, _indicatorThemeCyber, _selectedTheme == ThemeType.Cyber);
             UpdatePresetButtonState(_btnThemeClassic, _indicatorThemeClassic, _selectedTheme == ThemeType.Classic);
             UpdatePresetButtonState(_btnThemeChristmas, _indicatorThemeChristmas, _selectedTheme == ThemeType.MerryChristmas);
+            UpdatePresetButtonState(_btnThemeGlass, _indicatorThemeGlass, _selectedTheme == ThemeType.LiquidGlass);
 
             if (_customContainer != null)
             {

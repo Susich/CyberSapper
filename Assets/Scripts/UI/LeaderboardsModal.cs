@@ -63,6 +63,34 @@ namespace Minesweeper.UI
 
         private DifficultyLevel _activeTab = DifficultyLevel.Beginner;
         private bool _pausedByModal;
+        private Sprite _cyberActiveTabSprite;
+        private Sprite _cyberInactiveTabSprite;
+
+        public void ApplyTheme(ThemePalette palette)
+        {
+            if (palette == null) return;
+            if (_cyberActiveTabSprite == null) _cyberActiveTabSprite = ActiveTabSprite;
+            if (_cyberInactiveTabSprite == null) _cyberInactiveTabSprite = InactiveTabSprite;
+
+            if (palette.Type == ThemeType.Cyber)
+            {
+                ActiveTabSprite = _cyberActiveTabSprite;
+                InactiveTabSprite = _cyberInactiveTabSprite;
+            }
+            else
+            {
+                if (palette.TabActive != null) ActiveTabSprite = palette.TabActive;
+                if (palette.ButtonNormal != null) InactiveTabSprite = palette.ButtonNormal;
+            }
+
+            UpdateTabVisual(_tabBeginnerBg, _activeTab == DifficultyLevel.Beginner);
+            UpdateTabVisual(_tabIntermediateBg, _activeTab == DifficultyLevel.Intermediate);
+            UpdateTabVisual(_tabExpertBg, _activeTab == DifficultyLevel.Expert);
+            if (_rowsContainer != null && GameController.Instance != null)
+            {
+                PopulateTable();
+            }
+        }
 
         private static readonly Color ColorActiveTab = new Color(0f, 242f / 255f, 254f / 255f, 0.25f);
         private static readonly Color ColorInactiveTab = new Color(13f / 255f, 17f / 255f, 26f / 255f, 0.9f);
@@ -177,7 +205,10 @@ namespace Minesweeper.UI
             }
             else
             {
-                bg.color = isActive ? ColorActiveTab : ColorInactiveTab;
+                var pal = ThemeManager.CurrentPalette;
+                bg.color = isActive
+                    ? (pal != null ? pal.TabActiveFallback : ColorActiveTab)
+                    : (pal != null ? pal.TabInactiveFallback : ColorInactiveTab);
             }
         }
 
@@ -371,11 +402,22 @@ namespace Minesweeper.UI
             le.preferredHeight = _rowHeight;
             le.flexibleWidth = 1f;
 
+            var pal = ThemeManager.CurrentPalette;
             var img = rowObj.GetComponent<Image>();
-            img.color = rank == 1 ? new Color(38f / 255f, 32f / 255f, 18f / 255f, 0.9f) :
-                        rank == 2 ? new Color(16f / 255f, 32f / 255f, 38f / 255f, 0.9f) :
-                        rank == 3 ? new Color(24f / 255f, 28f / 255f, 36f / 255f, 0.9f) :
-                        new Color(15f / 255f, 20f / 255f, 28f / 255f, 0.75f);
+            if (pal != null)
+            {
+                img.color = rank == 1 ? pal.RowRank1Bg :
+                            rank == 2 ? pal.RowRank2Bg :
+                            rank == 3 ? pal.RowRank3Bg :
+                            pal.RowDefaultBg;
+            }
+            else
+            {
+                img.color = rank == 1 ? new Color(38f / 255f, 32f / 255f, 18f / 255f, 0.9f) :
+                            rank == 2 ? new Color(16f / 255f, 32f / 255f, 38f / 255f, 0.9f) :
+                            rank == 3 ? new Color(24f / 255f, 28f / 255f, 36f / 255f, 0.9f) :
+                            new Color(15f / 255f, 20f / 255f, 28f / 255f, 0.75f);
+            }
 
             var hlg = rowObj.GetComponent<HorizontalLayoutGroup>();
             hlg.padding = new RectOffset(
@@ -389,10 +431,14 @@ namespace Minesweeper.UI
             hlg.childForceExpandHeight = false;
 
             // 1. Чип ранга ------------------------------------------------
-            var rankColor = rank == 1 ? new Color(251f / 255f, 191f / 255f, 36f / 255f) :
-                            rank == 2 ? new Color(0f, 242f / 255f, 254f / 255f) :
-                            rank == 3 ? new Color(203f / 255f, 213f / 255f, 225f / 255f) :
-                            new Color(148f / 255f, 163f / 255f, 184f / 255f);
+            Color rank1Col = (pal != null && pal.IsLightTheme) ? new Color(160f / 255f, 102f / 255f, 0f) : new Color(251f / 255f, 191f / 255f, 36f / 255f);
+            Color rank2Col = pal != null ? pal.Accent : new Color(0f, 242f / 255f, 254f / 255f);
+            Color rank3Col = pal != null ? pal.TextPrimary : new Color(203f / 255f, 213f / 255f, 225f / 255f);
+            Color rankOtherCol = pal != null ? pal.TextSecondary : new Color(148f / 255f, 163f / 255f, 184f / 255f);
+            var rankColor = rank == 1 ? rank1Col :
+                            rank == 2 ? rank2Col :
+                            rank == 3 ? rank3Col :
+                            rankOtherCol;
 
             var rankChip = new GameObject("RankChip", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             rankChip.transform.SetParent(rowObj.transform, false);
@@ -446,21 +492,23 @@ namespace Minesweeper.UI
             nmHlg.childControlHeight = false;
             nmHlg.childForceExpandHeight = false;
 
-            var nameTxt = CreateLabel(namesCol.transform, entry.PlayerName, 200, Color.white);
+            Color primaryText = pal != null ? pal.TextPrimary : Color.white;
+            Color secondaryText = pal != null ? pal.TextSecondary : new Color(148f / 255f, 163f / 255f, 184f / 255f);
+
+            var nameTxt = CreateLabel(namesCol.transform, entry.PlayerName, 200, primaryText);
             nameTxt.fontSize = 13 * UI_SCALE;
             nameTxt.fontStyle = FontStyles.Bold;
             nameTxt.alignment = TextAlignmentOptions.MidlineLeft;
             nameTxt.rectTransform.sizeDelta = new Vector2(200 * UI_SCALE, 19 * UI_SCALE);
 
-            var idTxt = CreateLabel(namesCol.transform, $"ID: {BuildOperatorId(entry.PlayerName)} · {BuildFactionTag(entry.PlayerName)}", 200, new Color(148f / 255f, 163f / 255f, 184f / 255f));
+            var idTxt = CreateLabel(namesCol.transform, $"ID: {BuildOperatorId(entry.PlayerName)} · {BuildFactionTag(entry.PlayerName)}", 200, secondaryText);
             idTxt.fontSize = 9 * UI_SCALE;
             idTxt.fontStyle = FontStyles.Normal;
             idTxt.alignment = TextAlignmentOptions.MidlineLeft;
             idTxt.rectTransform.sizeDelta = new Vector2(200 * UI_SCALE, 14 * UI_SCALE);
 
             // 3. Время -----------------------------------------------------
-            var timeColor = rank == 1 ? new Color(251f / 255f, 191f / 255f, 36f / 255f) :
-                            new Color(0f, 242f / 255f, 254f / 255f);
+            var timeColor = rank == 1 ? rank1Col : rank2Col;
             var timeTxt = CreateLabel(rowObj.transform, $"{entry.TimeSeconds:000.0}s", ColumnWidths[2], timeColor);
             timeTxt.fontSize = 14 * UI_SCALE;
             timeTxt.fontStyle = FontStyles.Bold;
@@ -486,14 +534,14 @@ namespace Minesweeper.UI
             dateHlg.childForceExpandHeight = false;
 
             string formattedDate = FormatDateDdMmYyyy(entry.Date);
-            var dateTxt = CreateLabel(dateCol.transform, formattedDate, 130, new Color(203f / 255f, 213f / 255f, 225f / 255f));
+            var dateTxt = CreateLabel(dateCol.transform, formattedDate, 130, primaryText);
             dateTxt.fontSize = 12 * UI_SCALE;
             dateTxt.fontStyle = FontStyles.Normal;
             dateTxt.alignment = TextAlignmentOptions.MidlineLeft;
             dateTxt.rectTransform.sizeDelta = new Vector2(130 * UI_SCALE, 19 * UI_SCALE);
 
             string timeText = string.IsNullOrEmpty(entry.TimeOfDay) ? "--:--" : entry.TimeOfDay;
-            var timeOfDay = CreateLabel(dateCol.transform, timeText, 130, new Color(148f / 255f, 163f / 255f, 184f / 255f));
+            var timeOfDay = CreateLabel(dateCol.transform, timeText, 130, secondaryText);
             timeOfDay.fontSize = 9 * UI_SCALE;
             timeOfDay.fontStyle = FontStyles.Normal;
             timeOfDay.alignment = TextAlignmentOptions.MidlineLeft;

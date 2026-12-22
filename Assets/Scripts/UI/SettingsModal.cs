@@ -92,11 +92,23 @@ namespace Minesweeper.UI
         [SerializeField] private Button _closeButton;
         [SerializeField] private Button _headerCloseButton;
 
+        [Header("Theme Selector")]
+        [SerializeField] private Button _btnThemeCyber;
+        [SerializeField] private Button _btnThemeClassic;
+        [SerializeField] private Button _btnThemeChristmas;
+        [SerializeField] private Image _indicatorThemeCyber;
+        [SerializeField] private Image _indicatorThemeClassic;
+        [SerializeField] private Image _indicatorThemeChristmas;
+
         [Header("Preset Card Sprites")]
         public Sprite ActiveCardSprite;
         public Sprite NormalCardSprite;
 
         private DifficultyLevel _selectedLevel = DifficultyLevel.Beginner;
+        private ThemeType _selectedTheme = ThemeType.Cyber;
+        private ThemeType _initialTheme = ThemeType.Cyber;
+        private Sprite _cyberActiveCardSprite;
+        private Sprite _cyberNormalCardSprite;
         private int _customW = 16;
         private int _customH = 16;
         private int _customM = 40;
@@ -130,6 +142,10 @@ namespace Minesweeper.UI
             if (_btnIntermediate != null) _btnIntermediate.onClick.AddListener(() => SelectDifficulty(DifficultyLevel.Intermediate));
             if (_btnExpert != null) _btnExpert.onClick.AddListener(() => SelectDifficulty(DifficultyLevel.Expert));
             if (_btnCustom != null) _btnCustom.onClick.AddListener(() => SelectDifficulty(DifficultyLevel.Custom));
+
+            if (_btnThemeCyber != null) _btnThemeCyber.onClick.AddListener(() => SelectTheme(ThemeType.Cyber));
+            if (_btnThemeClassic != null) _btnThemeClassic.onClick.AddListener(() => SelectTheme(ThemeType.Classic));
+            if (_btnThemeChristmas != null) _btnThemeChristmas.onClick.AddListener(() => SelectTheme(ThemeType.MerryChristmas));
 
             if (_widthMinus != null) _widthMinus.onClick.AddListener(() => AdjustWidth(-1));
             if (_widthPlus != null) _widthPlus.onClick.AddListener(() => AdjustWidth(1));
@@ -216,6 +232,9 @@ namespace Minesweeper.UI
                     GameController.Instance.Settings.FogFadeSeconds,
                     GameModeOptions.MinFogFadeSeconds,
                     GameModeOptions.MaxFogFadeSeconds);
+
+                _initialTheme = GameController.Instance.CurrentTheme;
+                _selectedTheme = _initialTheme;
 
                 if (_livesToggle != null) _livesToggle.SetIsOnWithoutNotify(_livesEnabled);
                 if (_bonusesToggle != null) _bonusesToggle.SetIsOnWithoutNotify(_bonusesEnabled);
@@ -374,10 +393,11 @@ namespace Minesweeper.UI
 
             if (_rescueHintText != null)
             {
+                var pal = ThemeManager.CurrentPalette;
                 _rescueHintText.text = _rescueModeEnabled ? "Выход спрятан в дальней зоне" : "Найди скрытый выход на поле";
                 _rescueHintText.color = _rescueModeEnabled
-                    ? new Color(52f / 255f, 211f / 255f, 153f / 255f)
-                    : new Color(146f / 255f, 157f / 255f, 178f / 255f);
+                    ? (pal != null ? pal.StatusVictory : new Color(52f / 255f, 211f / 255f, 153f / 255f))
+                    : (pal != null ? pal.TextSecondary : new Color(146f / 255f, 157f / 255f, 178f / 255f));
             }
 
             if (_modeSummaryText != null)
@@ -414,11 +434,57 @@ namespace Minesweeper.UI
             SelectDifficulty(DifficultyLevel.Custom);
         }
 
+        public void ApplyTheme(ThemePalette palette)
+        {
+            if (palette == null) return;
+            if (_cyberActiveCardSprite == null) _cyberActiveCardSprite = ActiveCardSprite;
+            if (_cyberNormalCardSprite == null) _cyberNormalCardSprite = NormalCardSprite;
+
+            if (palette.Type == ThemeType.Cyber)
+            {
+                ActiveCardSprite = _cyberActiveCardSprite;
+                NormalCardSprite = _cyberNormalCardSprite;
+            }
+            else
+            {
+                if (palette.CardActive != null) ActiveCardSprite = palette.CardActive;
+                if (palette.ButtonNormal != null) NormalCardSprite = palette.ButtonNormal;
+            }
+
+            _selectedTheme = palette.Type;
+            UpdateUI();
+            UpdateModeUI();
+        }
+
+        private void SelectTheme(ThemeType theme)
+        {
+            _selectedTheme = theme;
+            if (GameController.Instance != null)
+            {
+                GameController.Instance.PreviewTheme(theme);
+            }
+            else if (ThemeManager.Instance != null)
+            {
+                ThemeManager.Instance.ApplyTheme(theme);
+            }
+            UpdateUI();
+        }
+
         public void Hide()
         {
             CloseBonusDropdown();
             if (_panel == null) _panel = gameObject;
+            bool wasOpen = _panel.activeSelf;
             _panel.SetActive(false);
+
+            if (wasOpen && _selectedTheme != _initialTheme)
+            {
+                _selectedTheme = _initialTheme;
+                if (GameController.Instance != null)
+                {
+                    GameController.Instance.PreviewTheme(_initialTheme);
+                }
+            }
 
             if (_pausedByModal)
             {
@@ -568,6 +634,10 @@ namespace Minesweeper.UI
             UpdatePresetButtonState(_btnExpert, _indicatorExpert, _selectedLevel == DifficultyLevel.Expert);
             UpdatePresetButtonState(_btnCustom, _indicatorCustom, _selectedLevel == DifficultyLevel.Custom);
 
+            UpdatePresetButtonState(_btnThemeCyber, _indicatorThemeCyber, _selectedTheme == ThemeType.Cyber);
+            UpdatePresetButtonState(_btnThemeClassic, _indicatorThemeClassic, _selectedTheme == ThemeType.Classic);
+            UpdatePresetButtonState(_btnThemeChristmas, _indicatorThemeChristmas, _selectedTheme == ThemeType.MerryChristmas);
+
             if (_customContainer != null)
             {
                 _customContainer.SetActive(true); // Оставляем видимым или приглушённым, если выбран не особый режим
@@ -617,25 +687,26 @@ namespace Minesweeper.UI
 
                 if (_densityStatusBadge != null)
                 {
+                    var pal = ThemeManager.CurrentPalette;
                     if (density < 14f)
                     {
                         _densityStatusBadge.text = "[НИЗКАЯ]";
-                        _densityStatusBadge.color = new Color(56f / 255f, 189f / 255f, 248f / 255f);
+                        _densityStatusBadge.color = pal != null ? pal.DensityLow : new Color(56f / 255f, 189f / 255f, 248f / 255f);
                     }
                     else if (density <= 23f)
                     {
                         _densityStatusBadge.text = "[ОПТИМАЛЬНО]";
-                        _densityStatusBadge.color = new Color(0f, 242f / 255f, 254f / 255f);
+                        _densityStatusBadge.color = pal != null ? pal.DensityOptimal : new Color(0f, 242f / 255f, 254f / 255f);
                     }
                     else if (density <= 35f)
                     {
                         _densityStatusBadge.text = "[ВЫСОКАЯ]";
-                        _densityStatusBadge.color = new Color(251f / 255f, 191f / 255f, 36f / 255f);
+                        _densityStatusBadge.color = pal != null ? pal.DensityHigh : new Color(251f / 255f, 191f / 255f, 36f / 255f);
                     }
                     else
                     {
                         _densityStatusBadge.text = "[ЭКСТРЕМАЛЬНАЯ]";
-                        _densityStatusBadge.color = new Color(248f / 255f, 113f / 255f, 113f / 255f);
+                        _densityStatusBadge.color = pal != null ? pal.DensityExtreme : new Color(248f / 255f, 113f / 255f, 113f / 255f);
                     }
                 }
             }
@@ -644,6 +715,7 @@ namespace Minesweeper.UI
         private void UpdatePresetButtonState(Button btn, Image indicator, bool isSelected)
         {
             if (btn == null) return;
+            var pal = ThemeManager.CurrentPalette;
             var img = btn.GetComponent<Image>();
             if (img != null)
             {
@@ -661,21 +733,29 @@ namespace Minesweeper.UI
                 }
                 else
                 {
-                    img.color = isSelected ? ColorActiveBg : ColorInactiveBg;
+                    img.color = isSelected
+                        ? (pal != null ? pal.CardActiveBg : ColorActiveBg)
+                        : (pal != null ? pal.CardInactiveBg : ColorInactiveBg);
                 }
             }
 
             if (indicator != null)
             {
-                indicator.color = isSelected ? ColorActiveBorder : new Color(1f, 1f, 1f, 0.22f);
+                Color activeInd = pal != null ? pal.Accent : ColorActiveBorder;
+                Color inactiveInd = pal != null && pal.IsLightTheme
+                    ? new Color(0f, 0f, 0f, 0.25f)
+                    : new Color(1f, 1f, 1f, 0.22f);
+                indicator.color = isSelected ? activeInd : inactiveInd;
             }
         }
 
         private void ApplyAndClose()
         {
             CloseBonusDropdown();
+            _initialTheme = _selectedTheme;
             if (GameController.Instance != null)
             {
+                GameController.Instance.SetTheme(_selectedTheme);
                 GameController.Instance.ApplyModeSettings(
                     _livesEnabled,
                     _startingLives,

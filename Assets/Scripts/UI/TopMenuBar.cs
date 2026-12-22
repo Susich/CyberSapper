@@ -56,6 +56,57 @@ namespace Minesweeper.UI
         private static readonly Color ColorMenuMuted = new Color(148f / 255f, 163f / 255f, 184f / 255f);
         private static readonly Color ColorMenuAccent = new Color(0f, 242f / 255f, 254f / 255f);
 
+        private Color MenuBgColor => ThemeManager.CurrentPalette != null ? ThemeManager.CurrentPalette.MenuBg : ColorMenuBg;
+        private Color MenuTextColor => ThemeManager.CurrentPalette != null ? ThemeManager.CurrentPalette.MenuText : ColorMenuText;
+        private Color MenuMutedColor => ThemeManager.CurrentPalette != null ? ThemeManager.CurrentPalette.MenuMuted : ColorMenuMuted;
+        private Color MenuAccentColor => ThemeManager.CurrentPalette != null ? ThemeManager.CurrentPalette.MenuAccent : ColorMenuAccent;
+
+        private Sprite _cyberActiveTabSprite;
+        private Sprite _cyberInactiveTabSprite;
+
+        public void ApplyTheme(ThemePalette palette)
+        {
+            if (palette == null) return;
+            if (_cyberActiveTabSprite == null) _cyberActiveTabSprite = ActiveTabSprite;
+            if (_cyberInactiveTabSprite == null) _cyberInactiveTabSprite = InactiveTabSprite;
+
+            if (palette.Type == ThemeType.Cyber)
+            {
+                ActiveTabSprite = _cyberActiveTabSprite;
+                InactiveTabSprite = _cyberInactiveTabSprite;
+            }
+            else
+            {
+                if (palette.TabActive != null) ActiveTabSprite = palette.TabActive;
+                if (palette.ButtonNormal != null) InactiveTabSprite = palette.ButtonNormal;
+            }
+
+            SetActiveTabHighlight(_activeTabIndex);
+            UpdateSoundIcon();
+            if (GameController.Instance != null && GameController.Instance.CurrentDifficulty != null)
+            {
+                UpdateDifficultyPill(GameController.Instance.CurrentDifficulty);
+            }
+            else if (_difficultyPillText != null && _difficultyPillText.text.Contains("<color="))
+            {
+                string secHex = "#" + ColorUtility.ToHtmlStringRGB(palette.TextSecondary);
+                _difficultyPillText.text = System.Text.RegularExpressions.Regex.Replace(
+                    _difficultyPillText.text, "<color=[^>]+>", $"<color={secHex}>");
+            }
+
+            // Пересоздадим выпадающие меню, чтобы их цвета обновились сразу
+            if (_gameMenu != null)
+            {
+                Destroy(_gameMenu.gameObject);
+                _gameMenu = null;
+            }
+            if (_difficultyMenu != null)
+            {
+                Destroy(_difficultyMenu.gameObject);
+                _difficultyMenu = null;
+            }
+        }
+
         private GameObject _menuBlocker;
         private RectTransform _gameMenu;
         private RectTransform _difficultyMenu;
@@ -225,7 +276,10 @@ namespace Minesweeper.UI
                                diff.Level == DifficultyLevel.Intermediate ? "Любитель (16×16)" :
                                diff.Level == DifficultyLevel.Expert ? "Профессионал (30×16)" :
                                $"Особый ({diff.Width}×{diff.Height})";
-            _difficultyPillText.text = $"{levelName} <color=#929db2>• {diff.Mines} мин</color>";
+            string secHex = ThemeManager.CurrentPalette != null
+                ? "#" + ColorUtility.ToHtmlStringRGB(ThemeManager.CurrentPalette.TextSecondary)
+                : "#929db2";
+            _difficultyPillText.text = $"{levelName} <color={secHex}>• {diff.Mines} мин</color>";
         }
 
         /// <summary>Вкладка «Игра» - открывает системное меню (SRS UI-011, FR-028).</summary>
@@ -308,16 +362,34 @@ namespace Minesweeper.UI
 
         private void OpenGameMenu()
         {
-            if (_gameMenu == null)
+            if (_gameMenu != null)
             {
-                _gameMenu = CreateDropdown("GameMenu", (RectTransform)_btnNewGame.transform, 210f, 4);
-                AddMenuItem(_gameMenu, "Новая игра", OnNewGameAction);
-                AddMenuItem(_gameMenu, "Сложность", OnSettingsClicked);
-                AddMenuItem(_gameMenu, "Таблица рекордов", OnRecordsClicked);
-                AddMenuItem(_gameMenu, "Выход", OnExitClicked, false, ColorMenuMuted);
+                _gameMenu.gameObject.SetActive(false);
+                Destroy(_gameMenu.gameObject);
+                _gameMenu = null;
             }
 
+            var currentTheme = GameController.Instance != null ? GameController.Instance.CurrentTheme : ThemeManager.CurrentThemeType;
+            _gameMenu = CreateDropdown("GameMenu", (RectTransform)_btnNewGame.transform, 250f, 5);
+            AddMenuItem(_gameMenu, "Новая игра", OnNewGameAction);
+            AddMenuItem(_gameMenu, "Сложность", OnSettingsClicked);
+            AddMenuItem(_gameMenu, $"Тема: {currentTheme.GetDisplayName()}", OnCycleThemeAction);
+            AddMenuItem(_gameMenu, "Таблица рекордов", OnRecordsClicked);
+            AddMenuItem(_gameMenu, "Выход", OnExitClicked, false, MenuMutedColor);
+
             ShowMenu(_gameMenu);
+        }
+
+        private void OnCycleThemeAction()
+        {
+            if (GameController.Instance != null)
+            {
+                GameController.Instance.SetTheme(GameController.Instance.CurrentTheme.Next());
+            }
+            else if (ThemeManager.Instance != null)
+            {
+                ThemeManager.Instance.ApplyTheme(ThemeManager.CurrentThemeType.Next());
+            }
         }
 
         private void OnDifficultyPillClicked()
@@ -459,7 +531,7 @@ namespace Minesweeper.UI
             }
 
             var bg = go.GetComponent<Image>();
-            bg.color = ColorMenuBg;
+            bg.color = MenuBgColor;
             bg.raycastTarget = true;
 
             var vlg = go.GetComponent<VerticalLayoutGroup>();
@@ -482,7 +554,7 @@ namespace Minesweeper.UI
             accentRt.anchoredPosition = Vector2.zero;
             accent.GetComponent<LayoutElement>().ignoreLayout = true;
             var accentImg = accent.GetComponent<Image>();
-            accentImg.color = ColorMenuAccent;
+            accentImg.color = MenuAccentColor;
             accentImg.raycastTarget = false;
 
             go.SetActive(false);
@@ -511,8 +583,8 @@ namespace Minesweeper.UI
             btn.transition = Selectable.Transition.ColorTint;
             var colors = btn.colors;
             colors.normalColor = new Color(1f, 1f, 1f, 0f);
-            colors.highlightedColor = new Color(ColorMenuAccent.r, ColorMenuAccent.g, ColorMenuAccent.b, 0.16f);
-            colors.pressedColor = new Color(ColorMenuAccent.r, ColorMenuAccent.g, ColorMenuAccent.b, 0.28f);
+            colors.highlightedColor = new Color(MenuAccentColor.r, MenuAccentColor.g, MenuAccentColor.b, 0.16f);
+            colors.pressedColor = new Color(MenuAccentColor.r, MenuAccentColor.g, MenuAccentColor.b, 0.28f);
             colors.selectedColor = colors.normalColor;
             colors.fadeDuration = 0.05f;
             btn.colors = colors;
@@ -534,7 +606,7 @@ namespace Minesweeper.UI
             tmp.font = GetMenuFont();
             tmp.text = (selected ? "• " : "   ") + label;
             tmp.fontSize = 13f;
-            tmp.color = color ?? (selected ? ColorMenuAccent : ColorMenuText);
+            tmp.color = color ?? (selected ? MenuAccentColor : MenuTextColor);
             tmp.alignment = TextAlignmentOptions.MidlineLeft;
             tmp.textWrappingMode = TextWrappingModes.NoWrap;
             tmp.characterSpacing = 1f;
@@ -585,7 +657,10 @@ namespace Minesweeper.UI
             if (_soundIconImage != null)
             {
                 _soundIconImage.sprite = isMuted ? SoundOffSprite : SoundOnSprite;
-                _soundIconImage.color = isMuted ? new Color(244f / 255f, 63f / 255f, 94f / 255f) : new Color(0f, 242f / 255f, 254f / 255f);
+                var pal = ThemeManager.CurrentPalette;
+                _soundIconImage.color = isMuted
+                    ? (pal != null ? pal.StatusDefeat : new Color(244f / 255f, 63f / 255f, 94f / 255f))
+                    : (pal != null ? pal.Accent : new Color(0f, 242f / 255f, 254f / 255f));
             }
         }
 
@@ -622,7 +697,9 @@ namespace Minesweeper.UI
             }
             else
             {
-                bg.color = isActive ? new Color(0f, 242f / 255f, 254f / 255f, 0.16f) : new Color(1f, 1f, 1f, 0f);
+                var pal = ThemeManager.CurrentPalette;
+                Color fallback = pal != null ? pal.AccentSoft : new Color(0f, 242f / 255f, 254f / 255f, 0.16f);
+                bg.color = isActive ? fallback : new Color(1f, 1f, 1f, 0f);
             }
         }
 

@@ -72,7 +72,9 @@ namespace Minesweeper.UI
 
                 if (_sectorSubtitleText != null)
                 {
-                    _sectorSubtitleText.text = $"Сектор подорван на мине <color=#f87171><b>(ряд {row}, колонка {col})</b></color>";
+                    var pal = ThemeManager.CurrentPalette;
+                    string coordHex = pal != null && pal.IsLightTheme ? "#B91C1C" : "#f87171";
+                    _sectorSubtitleText.text = $"Сектор подорван на мине <color={coordHex}><b>(ряд {row}, колонка {col})</b></color>";
                 }
 
                 if (_timeStatText != null)

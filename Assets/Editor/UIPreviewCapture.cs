@@ -67,7 +67,7 @@ namespace Minesweeper.Editor
             }
             else if (state == "themes")
             {
-                var states = new[] { "game", "settings", "classic", "classic_settings", "christmas", "christmas_wide", "christmas_settings" };
+                var states = new[] { "game", "settings", "settings_modes", "settings_appearance", "classic", "christmas_wide", "glass", "glass_settings_appearance", "glass_settings_board" };
                 CyberMinesweeperSceneBuilder.BuildScene();
                 foreach (var s in states)
                 {
@@ -179,6 +179,48 @@ namespace Minesweeper.Editor
                     themeMgr?.ApplyTheme(ThemeType.Classic);
                     ShowModal<LeaderboardsModal>(m => m.Show(DifficultyLevel.Intermediate));
                     PopulateLeaderboardPreview();
+                    break;
+                case "glass":
+                    themeMgr?.ApplyTheme(ThemeType.LiquidGlass);
+                    PopulateBoard(16, 16);
+                    break;
+                case "glass_settings_board":
+                    themeMgr?.ApplyTheme(ThemeType.LiquidGlass);
+                    PopulateBoard(16, 16);
+                    ShowModal<SettingsModal>(m => { m.Show(); m.SwitchSettingsTab(0); });
+                    break;
+                case "glass_settings_appearance":
+                    themeMgr?.ApplyTheme(ThemeType.LiquidGlass);
+                    PopulateBoard(16, 16);
+                    ShowModal<SettingsModal>(m =>
+                    {
+                        m.Show();
+                        m.SwitchSettingsTab(2);
+                        foreach (var tg in m.GetComponentsInChildren<UnityEngine.UI.Toggle>(true))
+                            if (tg.name.Contains("Тиканье")) tg.SetIsOnWithoutNotify(true);
+                    });
+                    break;
+                case "settings_modes":
+                    themeMgr?.ApplyTheme(ThemeType.Cyber);
+                    PopulateBoard(16, 16);
+                    ShowModal<SettingsModal>(m =>
+                    {
+                        m.Show();
+                        m.SwitchSettingsTab(1);
+                        foreach (var tg in m.GetComponentsInChildren<UnityEngine.UI.Toggle>(true))
+                            if (tg.name.Contains("Туман")) tg.SetIsOnWithoutNotify(true);
+                    });
+                    break;
+                case "settings_appearance":
+                    themeMgr?.ApplyTheme(ThemeType.MerryChristmas);
+                    PopulateBoard(16, 16);
+                    ShowModal<SettingsModal>(m =>
+                    {
+                        m.Show();
+                        m.SwitchSettingsTab(2);
+                        foreach (var tg in m.GetComponentsInChildren<UnityEngine.UI.Toggle>(true))
+                            if (tg.name.Contains("Тиканье")) tg.SetIsOnWithoutNotify(true);
+                    });
                     break;
                 case "christmas":
                     themeMgr?.ApplyTheme(ThemeType.MerryChristmas);

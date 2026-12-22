@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Minesweeper.Core;
 
 namespace Minesweeper.Audio
 {
@@ -16,6 +17,9 @@ namespace Minesweeper.Audio
         private bool _timerTickEnabled = false;
 
         private Dictionary<SoundType, AudioClip> _clips = new Dictionary<SoundType, AudioClip>();
+        private Dictionary<SoundType, AudioClip> _christmasClips;
+        private ThemeType _activeTheme = ThemeType.Cyber;
+        private bool _themeInitialized = false;
 
         private void Awake()
         {
@@ -34,6 +38,59 @@ namespace Minesweeper.Audio
 
             GenerateAudioClips();
             ApplyAudioSettings();
+        }
+
+        private void Start()
+        {
+            if (GameController.Instance != null)
+            {
+                GameController.Instance.OnThemeChanged += HandleThemeChanged;
+                ApplyTheme(GameController.Instance.CurrentTheme, playSwitchChime: false);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (GameController.Instance != null)
+            {
+                GameController.Instance.OnThemeChanged -= HandleThemeChanged;
+            }
+            if (Instance == this) Instance = null;
+        }
+
+        private void HandleThemeChanged(ThemeType theme)
+        {
+            ApplyTheme(theme, playSwitchChime: _themeInitialized);
+        }
+
+        public void ApplyTheme(ThemeType theme, bool playSwitchChime = false)
+        {
+            bool changed = _activeTheme != theme;
+            _activeTheme = theme;
+            _themeInitialized = true;
+
+            if (theme == ThemeType.MerryChristmas)
+            {
+                EnsureChristmasClips();
+                if (changed && playSwitchChime)
+                {
+                    Play(SoundType.Flag);
+                }
+            }
+        }
+
+        private AudioClip GetClip(SoundType type)
+        {
+            if (_activeTheme == ThemeType.MerryChristmas)
+            {
+                EnsureChristmasClips();
+                if (_christmasClips.TryGetValue(type, out var xmasClip) && xmasClip != null)
+                {
+                    return xmasClip;
+                }
+            }
+
+            return _clips.TryGetValue(type, out var clip) ? clip : null;
         }
 
         public void InitializeSettings(float volume, bool isMuted, bool timerTick)
@@ -76,7 +133,8 @@ namespace Minesweeper.Audio
         {
             if (_isMuted || _volume <= 0f) return;
 
-            if (_clips.TryGetValue(type, out var clip) && clip != null)
+            var clip = GetClip(type);
+            if (clip != null)
             {
                 _sfxSource.PlayOneShot(clip, _volume);
             }
@@ -86,7 +144,8 @@ namespace Minesweeper.Audio
         {
             if (_isMuted || !_timerTickEnabled || _volume <= 0f) return;
 
-            if (_clips.TryGetValue(SoundType.TimerTick, out var clip) && clip != null)
+            var clip = GetClip(SoundType.TimerTick);
+            if (clip != null)
             {
                 _tickSource.PlayOneShot(clip, _volume * 0.35f);
             }
@@ -374,6 +433,388 @@ namespace Minesweeper.Audio
             }
 
             var clip = AudioClip.Create("ExitFound", totalSamples, 1, sampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        // ======================================================================
+        // Новогодний процедурный саунд-банк («Мерри кристмас»)
+        // ======================================================================
+
+        private void EnsureChristmasClips()
+        {
+            if (_christmasClips != null) return;
+            _christmasClips = new Dictionary<SoundType, AudioClip>
+            {
+                [SoundType.Click] = CreateXmasClickClip(),
+                [SoundType.Cascade] = CreateXmasCascadeClip(),
+                [SoundType.Flag] = CreateXmasFlagClip(),
+                [SoundType.Unflag] = CreateXmasUnflagClip(),
+                [SoundType.Explosion] = CreateXmasExplosionClip(),
+                [SoundType.Victory] = CreateXmasVictoryClip(),
+                [SoundType.TimerTick] = CreateXmasTimerTickClip(),
+                [SoundType.Hint] = CreateXmasHintClip(),
+                [SoundType.Bonus] = CreateXmasBonusClip(),
+                [SoundType.ShieldBreak] = CreateXmasShieldBreakClip(),
+                [SoundType.Scanner] = CreateXmasScannerClip(),
+                [SoundType.ExitFound] = CreateXmasExitFoundClip()
+            };
+        }
+
+        private static float BellTone(float freq, float t)
+        {
+            // Мягкая челеста / музыкальная шкатулка: основной тон + лёгкие колокольные обертоны
+            return Mathf.Sin(2f * Mathf.PI * freq * t) * 0.62f +
+                   Mathf.Sin(2f * Mathf.PI * freq * 2.0f * t) * 0.24f +
+                   Mathf.Sin(2f * Mathf.PI * freq * 3.01f * t) * 0.09f;
+        }
+
+        private static float SleighBellShimmer(float t, float noise)
+        {
+            // Кластер высоких слегка расстроенных обертонов бубенчика + короткое металлическое шипение
+            float metal = Mathf.Sin(2f * Mathf.PI * 2637f * t) * 0.25f +
+                          Mathf.Sin(2f * Mathf.PI * 3136f * t) * 0.25f +
+                          Mathf.Sin(2f * Mathf.PI * 4186f * t) * 0.22f +
+                          Mathf.Sin(2f * Mathf.PI * 5274f * t) * 0.14f;
+            return metal * 0.72f + noise * 0.28f;
+        }
+
+        private AudioClip CreateXmasClickClip()
+        {
+            // Мягкий хруст снега + деликатный ледяной «тап»
+            const int sr = 44100;
+            const float dur = 0.065f;
+            int n = (int)(sr * dur);
+            float[] data = new float[n];
+            var rnd = new System.Random(101);
+            float prevNoise = 0f;
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = (float)i / sr;
+                float raw = (float)rnd.NextDouble() * 2f - 1f;
+                float crunch = (raw - prevNoise) * 0.5f; // Лёгкий high-pass для эффекта снежного хруста
+                prevNoise = raw;
+
+                float snowEnv = Mathf.Exp(-t * 58f) * Mathf.Clamp01(t / 0.004f);
+                float iceEnv = Mathf.Exp(-t * 85f);
+                float ice = Mathf.Sin(2f * Mathf.PI * 2150f * t) * 0.32f +
+                            Mathf.Sin(2f * Mathf.PI * 3220f * t) * 0.14f;
+
+                data[i] = Mathf.Clamp(crunch * snowEnv * 0.55f + ice * iceEnv * 0.5f, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create("Xmas_Click", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip CreateXmasCascadeClip()
+        {
+            // Быстрый восходящий перелив колокольчиков / челесты
+            const int sr = 44100;
+            const float dur = 0.22f;
+            int n = (int)(sr * dur);
+            float[] data = new float[n];
+            float[] notes = { 1046.50f, 1174.66f, 1318.51f, 1567.98f, 1760.00f }; // ноты C6 D6 E6 G6 A6
+            float step = 0.032f;
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = (float)i / sr;
+                float sample = 0f;
+                for (int k = 0; k < notes.Length; k++)
+                {
+                    float nt = t - k * step;
+                    if (nt < 0f) continue;
+                    float env = Mathf.Exp(-nt * 22f) * Mathf.Clamp01(nt / 0.004f);
+                    sample += BellTone(notes[k], nt) * env * 0.22f;
+                }
+                data[i] = Mathf.Clamp(sample, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create("Xmas_Cascade", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip CreateXmasFlagClip()
+        {
+            // Звонкий одиночный бубенчик (sleigh bell)
+            const int sr = 44100;
+            const float dur = 0.16f;
+            int n = (int)(sr * dur);
+            float[] data = new float[n];
+            var rnd = new System.Random(2026);
+            float prev = 0f;
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = (float)i / sr;
+                float raw = (float)rnd.NextDouble() * 2f - 1f;
+                float hp = (raw - prev) * 0.45f;
+                prev = raw;
+                float env = Mathf.Exp(-t * 24f) * Mathf.Clamp01(t / 0.003f);
+                data[i] = Mathf.Clamp(SleighBellShimmer(t, hp) * env * 0.42f, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create("Xmas_Flag", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip CreateXmasUnflagClip()
+        {
+            // Мягкое снятие флажка — тихий нисходящий стеклянный щелчок
+            const int sr = 44100;
+            const float dur = 0.09f;
+            int n = (int)(sr * dur);
+            float[] data = new float[n];
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = (float)i / sr;
+                float freq = Mathf.Lerp(1580f, 920f, t / dur);
+                float env = Mathf.Exp(-t * 48f) * Mathf.Clamp01(t / 0.004f);
+                data[i] = Mathf.Sin(2f * Mathf.PI * freq * t) * env * 0.38f;
+            }
+
+            var clip = AudioClip.Create("Xmas_Unflag", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip CreateXmasExplosionClip()
+        {
+            // Хлопок петарды / лопнувшего ёлочного шара: басовый «бум» + рассыпной звон стекла
+            const int sr = 44100;
+            const float dur = 0.85f;
+            int n = (int)(sr * dur);
+            float[] data = new float[n];
+            var rnd = new System.Random(1225);
+
+            float[] shards = { 2489f, 3136f, 3729f, 4435f, 2093f, 2960f };
+            float[] shardStarts = { 0.04f, 0.08f, 0.13f, 0.17f, 0.23f, 0.29f };
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = (float)i / sr;
+                float bassEnv = Mathf.Exp(-t * 6.5f);
+                float subBass = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(135f, 38f, t / dur) * t) * bassEnv * 0.58f;
+                float popNoise = ((float)rnd.NextDouble() * 2f - 1f) * Mathf.Exp(-t * 16f) * 0.45f;
+
+                float glass = 0f;
+                for (int k = 0; k < shards.Length; k++)
+                {
+                    float st = t - shardStarts[k];
+                    if (st < 0f) continue;
+                    glass += Mathf.Sin(2f * Mathf.PI * shards[k] * st) * Mathf.Exp(-st * 18f) * 0.11f;
+                }
+
+                data[i] = Mathf.Clamp(subBass + popNoise + glass, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create("Xmas_Explosion", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip CreateXmasVictoryClip()
+        {
+            // Узнаваемый уютный мотив Jingle Bells на музыкальной шкатулке / колокольчиках:
+            // ноты E5 E5 E5 | E5 E5 E5 | E5 G5 C5 D5 E5
+            const int sr = 44100;
+            const float dur = 2.05f;
+            int n = (int)(sr * dur);
+            float[] data = new float[n];
+
+            float[] freqs =
+            {
+                659.25f, 659.25f, 659.25f,
+                659.25f, 659.25f, 659.25f,
+                659.25f, 783.99f, 523.25f, 587.33f, 659.25f
+            };
+            float[] starts =
+            {
+                0.00f, 0.16f, 0.32f,
+                0.60f, 0.76f, 0.92f,
+                1.20f, 1.36f, 1.52f, 1.66f, 1.78f
+            };
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = (float)i / sr;
+                float sample = 0f;
+                for (int k = 0; k < freqs.Length; k++)
+                {
+                    float nt = t - starts[k];
+                    if (nt < 0f) continue;
+                    float decay = (k == freqs.Length - 1) ? 4.2f : 9.5f;
+                    float env = Mathf.Exp(-nt * decay) * Mathf.Clamp01(nt / 0.006f);
+                    sample += BellTone(freqs[k], nt) * env * 0.28f;
+                }
+                data[i] = Mathf.Clamp(sample, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create("Xmas_Victory", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip CreateXmasTimerTickClip()
+        {
+            // Очень тихий хрустальный звон маятника
+            const int sr = 44100;
+            const float dur = 0.045f;
+            int n = (int)(sr * dur);
+            float[] data = new float[n];
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = (float)i / sr;
+                float env = Mathf.Exp(-t * 115f) * Mathf.Clamp01(t / 0.002f);
+                float wave = Mathf.Sin(2f * Mathf.PI * 2400f * t) * 0.65f +
+                             Mathf.Sin(2f * Mathf.PI * 3600f * t) * 0.35f;
+                data[i] = wave * env * 0.26f;
+            }
+
+            var clip = AudioClip.Create("Xmas_Tick", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip CreateXmasHintClip()
+        {
+            // Волшебный звон звёздочки: две высокие ноты челесты
+            const int sr = 44100;
+            const float dur = 0.28f;
+            int n = (int)(sr * dur);
+            float[] data = new float[n];
+            float[] notes = { 1318.51f, 1975.53f }; // ноты E6 -> B6
+            float[] starts = { 0f, 0.09f };
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = (float)i / sr;
+                float sample = 0f;
+                for (int k = 0; k < notes.Length; k++)
+                {
+                    float nt = t - starts[k];
+                    if (nt < 0f) continue;
+                    float env = Mathf.Exp(-nt * 16f) * Mathf.Clamp01(nt / 0.005f);
+                    sample += BellTone(notes[k], nt) * env * 0.32f;
+                }
+                data[i] = Mathf.Clamp(sample, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create("Xmas_Hint", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip CreateXmasBonusClip()
+        {
+            // Искрящееся арпеджио музыкальной шкатулки: E5 G#5 B5 E6
+            const int sr = 44100;
+            const float dur = 0.36f;
+            int n = (int)(sr * dur);
+            float[] data = new float[n];
+            float[] notes = { 659.25f, 830.61f, 987.77f, 1318.51f };
+            float step = 0.065f;
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = (float)i / sr;
+                float sample = 0f;
+                for (int k = 0; k < notes.Length; k++)
+                {
+                    float nt = t - k * step;
+                    if (nt < 0f) continue;
+                    float env = Mathf.Exp(-nt * 14f) * Mathf.Clamp01(nt / 0.004f);
+                    sample += BellTone(notes[k], nt) * env * 0.25f;
+                }
+                data[i] = Mathf.Clamp(sample, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create("Xmas_Bonus", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip CreateXmasShieldBreakClip()
+        {
+            // Треск льда и рассыпающаяся сосулька
+            const int sr = 44100;
+            const float dur = 0.38f;
+            int n = (int)(sr * dur);
+            float[] data = new float[n];
+            var rnd = new System.Random(777);
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = (float)i / sr;
+                float freq = Mathf.Lerp(2300f, 680f, t / dur);
+                float env = Mathf.Exp(-t * 8.5f);
+                float crackle = ((float)rnd.NextDouble() * 2f - 1f) * Mathf.Exp(-t * 20f) * 0.38f;
+                float ice = BellTone(freq, t) * env * 0.36f;
+                data[i] = Mathf.Clamp(ice + crackle, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create("Xmas_ShieldBreak", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip CreateXmasScannerClip()
+        {
+            // Морозное искрящееся сканирование
+            const int sr = 44100;
+            const float dur = 0.24f;
+            int n = (int)(sr * dur);
+            float[] data = new float[n];
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = (float)i / sr;
+                float freq = Mathf.Lerp(1400f, 2600f, t / dur) + Mathf.Sin(2f * Mathf.PI * 28f * t) * 45f;
+                float env = Mathf.Exp(-t * 12f) * Mathf.Clamp01(t / 0.01f);
+                data[i] = BellTone(freq, t) * env * 0.38f;
+            }
+
+            var clip = AudioClip.Create("Xmas_Scanner", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip CreateXmasExitFoundClip()
+        {
+            // Торжественные куранты: G4 C5 E5 G5 C6
+            const int sr = 44100;
+            const float dur = 1.25f;
+            int n = (int)(sr * dur);
+            float[] data = new float[n];
+            float[] notes = { 392.00f, 523.25f, 659.25f, 783.99f, 1046.50f };
+            float step = 0.16f;
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = (float)i / sr;
+                float sample = 0f;
+                for (int k = 0; k < notes.Length; k++)
+                {
+                    float nt = t - k * step;
+                    if (nt < 0f) continue;
+                    float decay = (k == notes.Length - 1) ? 3.0f : 6.2f;
+                    float env = Mathf.Exp(-nt * decay) * Mathf.Clamp01(nt / 0.008f);
+                    float chime = Mathf.Sin(2f * Mathf.PI * notes[k] * nt) * 0.55f +
+                                  Mathf.Sin(2f * Mathf.PI * notes[k] * 2.0f * nt) * 0.25f +
+                                  Mathf.Sin(2f * Mathf.PI * notes[k] * 2.756f * nt) * 0.12f; // Характерный колокольный обертон курантов
+                    sample += chime * env * 0.28f;
+                }
+                data[i] = Mathf.Clamp(sample, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create("Xmas_ExitFound", n, 1, sr, false);
             clip.SetData(data, 0);
             return clip;
         }

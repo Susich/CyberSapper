@@ -238,6 +238,7 @@ namespace Minesweeper.Editor
                 sIconFlag, sIconMine, sIconFalseFlag, sFaceNormal, sFaceAlert, sFaceWin, sFaceDefeat);
             themeMgr.ClassicPalette = LoadClassicPalette();
             themeMgr.ChristmasPalette = LoadChristmasPalette();
+            themeMgr.LiquidGlassPalette = LoadLiquidGlassPalette();
             themeMgr.SetChristmasObjects(christmasObjects);
             themeMgr.AutoBindReferences();
 
@@ -1147,14 +1148,14 @@ namespace Minesweeper.Editor
         {
             var modalRoot = CreateUIObject("SettingsModalRoot", parent, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             var backdrop = CreateModalBackdrop("Backdrop", modalRoot.transform, new Color(0.02f, 0.03f, 0.05f, 0.86f));
-            var panel = CreateUIObject("Panel", backdrop.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(790, 804));
+            var panel = CreateUIObject("Panel", backdrop.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(790, 526));
             var pImg = panel.AddComponent<Image>();
             pImg.sprite = sPanel;
             pImg.type = Image.Type.Sliced;
 
             var vlg = panel.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = Pad(26, 26, 14, 14);
-            vlg.spacing = 6 * UI_SCALE;
+            vlg.padding = Pad(26, 26, 18, 18);
+            vlg.spacing = 10 * UI_SCALE;
             vlg.childAlignment = TextAnchor.UpperCenter;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
@@ -1208,11 +1209,38 @@ namespace Minesweeper.Editor
             leDiv.preferredHeight = 1 * UI_SCALE;
             divider.AddComponent<Image>().color = ColOutline;
 
-            // ---------- Секция: сложность ----------
-            var secLabel = CreateSectionLabel(panel.transform, "ВЫБЕРИТЕ СЛОЖНОСТЬ", font);
-            var presetsRow = CreateUIObject("PresetsRow", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 66));
+            // ---------- Сегментированные вкладки настроек (Поле / Режимы / Вид и звук) ----------
+            var tabBar = CreateUIObject("SettingsTabBar", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 38));
+            var leTabBar = tabBar.AddComponent<LayoutElement>();
+            leTabBar.preferredHeight = 38 * UI_SCALE;
+            tabBar.AddComponent<Image>().color = ColSurfaceLowest;
+            var hlgTabs = tabBar.AddComponent<HorizontalLayoutGroup>();
+            hlgTabs.padding = Pad(4, 4, 4, 4);
+            hlgTabs.spacing = 4 * UI_SCALE;
+            hlgTabs.childControlWidth = true;
+            hlgTabs.childControlHeight = true;
+            hlgTabs.childForceExpandWidth = true;
+            hlgTabs.childForceExpandHeight = true;
+
+            var tabBoardBtn = CreateSettingsTabButton(tabBar.transform, "Поле", font, out var tabBoardBg, out var tabBoardLbl);
+            var tabModesBtn = CreateSettingsTabButton(tabBar.transform, "Режимы", font, out var tabModesBg, out var tabModesLbl);
+            var tabAppearBtn = CreateSettingsTabButton(tabBar.transform, "Вид и звук", font, out var tabAppearBg, out var tabAppearLbl);
+
+            // Фиксированный контейнер содержимого вкладок, чтобы окно не прыгало по высоте
+            var tabsContent = CreateUIObject("SettingsTabsContent", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 294));
+            var leTabsContent = tabsContent.AddComponent<LayoutElement>();
+            leTabsContent.preferredHeight = 294 * UI_SCALE;
+            leTabsContent.minHeight = 294 * UI_SCALE;
+
+            var boardTabContent = CreateSettingsTabPage("Tab_Board", tabsContent.transform, 8);
+            var modesTabContent = CreateSettingsTabPage("Tab_Modes", tabsContent.transform, 10);
+            var appearanceTabContent = CreateSettingsTabPage("Tab_Appearance", tabsContent.transform, 10);
+
+            // ---------- Вкладка 1: Поле (сложность + ручная сетка + плотность) ----------
+            var secLabel = CreateSectionLabel(boardTabContent.transform, "ВЫБЕРИТЕ СЛОЖНОСТЬ", font);
+            var presetsRow = CreateUIObject("PresetsRow", boardTabContent.transform, Vector2.zero, Vector2.zero, new Vector2(0, 68));
             var lePresets = presetsRow.AddComponent<LayoutElement>();
-            lePresets.preferredHeight = 66 * UI_SCALE;
+            lePresets.preferredHeight = 68 * UI_SCALE;
             var hlgPresets = presetsRow.AddComponent<HorizontalLayoutGroup>();
             hlgPresets.spacing = 10 * UI_SCALE;
             hlgPresets.childAlignment = TextAnchor.MiddleLeft;
@@ -1226,7 +1254,7 @@ namespace Minesweeper.Editor
             var btnCust = CreatePresetCard(presetsRow.transform, "ОСОБЫЙ", "Особый", "Настраиваемый", font, sBtnCyber, out var indCust);
 
             // ---------- Секция: своя сетка ----------
-            var secRow = CreateUIObject("CustomSectionHeader", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 22));
+            var secRow = CreateUIObject("CustomSectionHeader", boardTabContent.transform, Vector2.zero, Vector2.zero, new Vector2(0, 22));
             var leSec = secRow.AddComponent<LayoutElement>();
             leSec.preferredHeight = 22 * UI_SCALE;
             var hlgSec = secRow.AddComponent<HorizontalLayoutGroup>();
@@ -1245,7 +1273,7 @@ namespace Minesweeper.Editor
             secRight.textWrappingMode = TextWrappingModes.NoWrap;
             secRight.GetComponent<RectTransform>().sizeDelta = new Vector2(200 * UI_SCALE, 20 * UI_SCALE);
 
-            var customCont = CreateUIObject("CustomContainer", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 114));
+            var customCont = CreateUIObject("CustomContainer", boardTabContent.transform, Vector2.zero, Vector2.zero, new Vector2(0, 114));
             var leCust = customCont.AddComponent<LayoutElement>();
             leCust.preferredHeight = 114 * UI_SCALE;
             var hlgCust = customCont.AddComponent<HorizontalLayoutGroup>();
@@ -1260,7 +1288,7 @@ namespace Minesweeper.Editor
             CreateStepperWithSlider(customCont.transform, "Число мин", "99", 10, 432, font, out var txtM, out var btnMMinus, out var btnMPlus, out var sldM, out var minesRangeText);
 
             // ---------- Итоговая карточка ----------
-            var summaryCard = CreateUIObject("SummaryCard", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 38));
+            var summaryCard = CreateUIObject("SummaryCard", boardTabContent.transform, Vector2.zero, Vector2.zero, new Vector2(0, 38));
             var leSum = summaryCard.AddComponent<LayoutElement>();
             leSum.preferredHeight = 38 * UI_SCALE;
             summaryCard.AddComponent<Image>().color = ColSurfaceLowest;
@@ -1286,49 +1314,58 @@ namespace Minesweeper.Editor
             totalCellsText.textWrappingMode = TextWrappingModes.NoWrap;
             totalCellsText.GetComponent<RectTransform>().sizeDelta = new Vector2(330 * UI_SCALE, 20 * UI_SCALE);
 
-            // ---------- Секция: тема оформления ----------
-            CreateSectionLabel(panel.transform, "ТЕМА ОФОРМЛЕНИЯ", font);
-            var themesRow = CreateUIObject("ThemesRow", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 56));
-            var leThemes = themesRow.AddComponent<LayoutElement>();
-            leThemes.preferredHeight = 56 * UI_SCALE;
-            var hlgThemes = themesRow.AddComponent<HorizontalLayoutGroup>();
-            hlgThemes.spacing = 10 * UI_SCALE;
-            hlgThemes.childAlignment = TextAnchor.MiddleLeft;
-            hlgThemes.childControlWidth = true;
-            hlgThemes.childControlHeight = true;
-            hlgThemes.childForceExpandWidth = true;
+            // ---------- Вкладка 3: Вид и звук (сетка тем 2×2 + громкость) ----------
+            CreateSectionLabel(appearanceTabContent.transform, "ТЕМА ОФОРМЛЕНИЯ", font);
+            var themesRow1 = CreateUIObject("ThemesRow1", appearanceTabContent.transform, Vector2.zero, Vector2.zero, new Vector2(0, 68));
+            themesRow1.AddComponent<LayoutElement>().preferredHeight = 68 * UI_SCALE;
+            var hlgThemes1 = themesRow1.AddComponent<HorizontalLayoutGroup>();
+            hlgThemes1.spacing = 10 * UI_SCALE;
+            hlgThemes1.childAlignment = TextAnchor.MiddleLeft;
+            hlgThemes1.childControlWidth = true;
+            hlgThemes1.childControlHeight = true;
+            hlgThemes1.childForceExpandWidth = true;
 
-            var btnThemeCyber = CreatePresetCard(themesRow.transform, "ПО УМОЛЧАНИЮ", "Кибер", "Неоновый HUD", font, sBtnCyber, out var indThemeCyber);
-            var btnThemeClassic = CreatePresetCard(themesRow.transform, "RETRO 95", "Классический", "Стиль Win 95/XP", font, sBtnCyber, out var indThemeClassic);
-            var btnThemeChristmas = CreatePresetCard(themesRow.transform, "ЗИМА • ИНЕЙ", "Мерри кристмас", "Декор + иней", font, sBtnCyber, out var indThemeChristmas);
-            foreach (var tb in new[] { btnThemeCyber, btnThemeClassic, btnThemeChristmas })
+            var btnThemeCyber = CreatePresetCard(themesRow1.transform, "ПО УМОЛЧАНИЮ", "Кибер", "Неоновый тёмный HUD", font, sBtnCyber, out var indThemeCyber);
+            var btnThemeClassic = CreatePresetCard(themesRow1.transform, "RETRO 95", "Классический", "Стиль Windows 95/XP", font, sBtnCyber, out var indThemeClassic);
+
+            var themesRow2 = CreateUIObject("ThemesRow2", appearanceTabContent.transform, Vector2.zero, Vector2.zero, new Vector2(0, 68));
+            themesRow2.AddComponent<LayoutElement>().preferredHeight = 68 * UI_SCALE;
+            var hlgThemes2 = themesRow2.AddComponent<HorizontalLayoutGroup>();
+            hlgThemes2.spacing = 10 * UI_SCALE;
+            hlgThemes2.childAlignment = TextAnchor.MiddleLeft;
+            hlgThemes2.childControlWidth = true;
+            hlgThemes2.childControlHeight = true;
+            hlgThemes2.childForceExpandWidth = true;
+
+            var btnThemeChristmas = CreatePresetCard(themesRow2.transform, "ЗИМА • ИНЕЙ", "Мерри кристмас", "Декор, иней и звуки", font, sBtnCyber, out var indThemeChristmas);
+            var btnThemeGlass = CreatePresetCard(themesRow2.transform, "СТЕКЛО", "Liquid Glass", "Матовое стекло и свет", font, sBtnCyber, out var indThemeGlass);
+            foreach (var tb in new[] { btnThemeCyber, btnThemeClassic, btnThemeChristmas, btnThemeGlass })
             {
                 var leT = tb.GetComponent<LayoutElement>();
-                if (leT != null) leT.preferredHeight = 64 * UI_SCALE;
+                if (leT != null) leT.preferredHeight = 68 * UI_SCALE;
             }
-            leThemes.preferredHeight = 64 * UI_SCALE;
 
-            // ---------- Режимы игры и модификаторы (сетка 2×2 симметричных карточек) ----------
-            var modesBox = CreateUIObject("ModeSettingsBox", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 188));
+            // ---------- Вкладка 2: Режимы игры и модификаторы (сетка 2×2 с воздухом) ----------
+            var modesBox = CreateUIObject("ModeSettingsBox", modesTabContent.transform, Vector2.zero, Vector2.zero, new Vector2(0, 260));
             var leModes = modesBox.AddComponent<LayoutElement>();
-            leModes.preferredHeight = 188 * UI_SCALE;
+            leModes.preferredHeight = 260 * UI_SCALE;
             modesBox.AddComponent<Image>().color = ColSurfaceLow;
             var vlgModes = modesBox.AddComponent<VerticalLayoutGroup>();
-            vlgModes.padding = Pad(12, 12, 7, 7);
-            vlgModes.spacing = 6 * UI_SCALE;
+            vlgModes.padding = Pad(16, 16, 14, 14);
+            vlgModes.spacing = 12 * UI_SCALE;
             vlgModes.childControlWidth = true;
             vlgModes.childControlHeight = true;
             vlgModes.childForceExpandWidth = true;
             vlgModes.childForceExpandHeight = false;
 
             var modesTitle = CreateText(modesBox.transform, "РЕЖИМЫ И МОДИФИКАТОРЫ", font, 10, FontStyles.Bold, ColOnSurfaceVariant, tracking: 5);
-            modesTitle.gameObject.AddComponent<LayoutElement>().preferredHeight = 14 * UI_SCALE;
+            modesTitle.gameObject.AddComponent<LayoutElement>().preferredHeight = 16 * UI_SCALE;
             modesTitle.textWrappingMode = TextWrappingModes.NoWrap;
             modesTitle.alignment = TextAlignmentOptions.MidlineLeft;
 
             // Ряд 1: Система жизней + Бонусы на поле
-            var modesCardsRow1 = CreateUIObject("ModesCardsRow1", modesBox.transform, Vector2.zero, Vector2.zero, new Vector2(0, 62));
-            modesCardsRow1.AddComponent<LayoutElement>().preferredHeight = 62 * UI_SCALE;
+            var modesCardsRow1 = CreateUIObject("ModesCardsRow1", modesBox.transform, Vector2.zero, Vector2.zero, new Vector2(0, 82));
+            modesCardsRow1.AddComponent<LayoutElement>().preferredHeight = 82 * UI_SCALE;
             var hlgMCR1 = modesCardsRow1.AddComponent<HorizontalLayoutGroup>();
             hlgMCR1.spacing = 10 * UI_SCALE;
             hlgMCR1.childAlignment = TextAnchor.MiddleCenter;
@@ -1394,8 +1431,8 @@ namespace Minesweeper.Editor
             }
 
             // Ряд 2: Режим «Спасение» + Туман войны (спринт 3)
-            var modesCardsRow2 = CreateUIObject("ModesCardsRow2", modesBox.transform, Vector2.zero, Vector2.zero, new Vector2(0, 62));
-            modesCardsRow2.AddComponent<LayoutElement>().preferredHeight = 62 * UI_SCALE;
+            var modesCardsRow2 = CreateUIObject("ModesCardsRow2", modesBox.transform, Vector2.zero, Vector2.zero, new Vector2(0, 82));
+            modesCardsRow2.AddComponent<LayoutElement>().preferredHeight = 82 * UI_SCALE;
             var hlgMCR2 = modesCardsRow2.AddComponent<HorizontalLayoutGroup>();
             hlgMCR2.spacing = 10 * UI_SCALE;
             hlgMCR2.childAlignment = TextAnchor.MiddleCenter;
@@ -1447,14 +1484,14 @@ namespace Minesweeper.Editor
             modeSummaryText.overflowMode = TextOverflowModes.Ellipsis;
             modeSummaryText.alignment = TextAlignmentOptions.MidlineLeft;
 
-            // ---------- Звук ----------
-            var audioBox = CreateUIObject("AudioSettingsBox", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 82));
+            // ---------- Звук (во вкладке «Вид и звук») ----------
+            var audioBox = CreateUIObject("AudioSettingsBox", appearanceTabContent.transform, Vector2.zero, Vector2.zero, new Vector2(0, 96));
             var leAudio = audioBox.AddComponent<LayoutElement>();
-            leAudio.preferredHeight = 82 * UI_SCALE;
+            leAudio.preferredHeight = 96 * UI_SCALE;
             audioBox.AddComponent<Image>().color = ColSurfaceLow;
             var vlgAudio = audioBox.AddComponent<VerticalLayoutGroup>();
-            vlgAudio.padding = Pad(14, 14, 6, 6);
-            vlgAudio.spacing = 6 * UI_SCALE;
+            vlgAudio.padding = Pad(16, 16, 10, 10);
+            vlgAudio.spacing = 8 * UI_SCALE;
             vlgAudio.childControlWidth = true;
             vlgAudio.childControlHeight = true;
             vlgAudio.childForceExpandHeight = false;
@@ -1630,12 +1667,30 @@ namespace Minesweeper.Editor
             SetPrivateField(sm, "_bonusScannerToggle", tglScanner);
             SetPrivateField(sm, "_bonusExitCompassToggle", tglExitCompass);
             SetPrivateField(sm, "_bonusFreeHintToggle", tglFreeHint);
+            modesTabContent.SetActive(false);
+            appearanceTabContent.SetActive(false);
+
+            SetPrivateField(sm, "_tabBoardBtn", tabBoardBtn);
+            SetPrivateField(sm, "_tabModesBtn", tabModesBtn);
+            SetPrivateField(sm, "_tabAppearanceBtn", tabAppearBtn);
+            SetPrivateField(sm, "_tabBoardBg", tabBoardBg);
+            SetPrivateField(sm, "_tabModesBg", tabModesBg);
+            SetPrivateField(sm, "_tabAppearanceBg", tabAppearBg);
+            SetPrivateField(sm, "_tabBoardLabel", tabBoardLbl);
+            SetPrivateField(sm, "_tabModesLabel", tabModesLbl);
+            SetPrivateField(sm, "_tabAppearanceLabel", tabAppearLbl);
+            SetPrivateField(sm, "_boardTabContent", boardTabContent);
+            SetPrivateField(sm, "_modesTabContent", modesTabContent);
+            SetPrivateField(sm, "_appearanceTabContent", appearanceTabContent);
+
             SetPrivateField(sm, "_btnThemeCyber", btnThemeCyber);
             SetPrivateField(sm, "_btnThemeClassic", btnThemeClassic);
             SetPrivateField(sm, "_btnThemeChristmas", btnThemeChristmas);
+            SetPrivateField(sm, "_btnThemeGlass", btnThemeGlass);
             SetPrivateField(sm, "_indicatorThemeCyber", indThemeCyber);
             SetPrivateField(sm, "_indicatorThemeClassic", indThemeClassic);
             SetPrivateField(sm, "_indicatorThemeChristmas", indThemeChristmas);
+            SetPrivateField(sm, "_indicatorThemeGlass", indThemeGlass);
             SetPrivateField(sm, "_okButton", btnOk);
             SetPrivateField(sm, "_cancelButton", btnCancel);
             SetPrivateField(sm, "_closeButton", btnClose);
@@ -2005,7 +2060,7 @@ namespace Minesweeper.Editor
                 { "Assets/Sprites/panel_modal.png", new Vector4(24, 24, 24, 24) },
             };
 
-            foreach (var dir in new[] { "Assets/Sprites/Themes/Classic", "Assets/Sprites/Themes/Christmas" })
+            foreach (var dir in new[] { "Assets/Sprites/Themes/Classic", "Assets/Sprites/Themes/Christmas", "Assets/Sprites/Themes/LiquidGlass" })
             {
                 borders[$"{dir}/panel_deck.png"] = new Vector4(28, 28, 28, 28);
                 borders[$"{dir}/panel_modal.png"] = new Vector4(24, 24, 24, 24);
@@ -2736,6 +2791,45 @@ namespace Minesweeper.Editor
             var p = ThemePalette.CreateChristmas();
             LoadThemeSpritesInto(p, dir);
             return p;
+        }
+
+        private static ThemePalette LoadLiquidGlassPalette()
+        {
+            const string dir = "Assets/Sprites/Themes/LiquidGlass";
+            var p = ThemePalette.CreateLiquidGlass();
+            p.BackgroundWallpaper = Load<Sprite>($"{dir}/bg_wallpaper.png");
+            LoadThemeSpritesInto(p, dir);
+            return p;
+        }
+
+        private static GameObject CreateSettingsTabPage(string name, Transform parent, float spacing)
+        {
+            var page = CreateUIObject(name, parent, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var vlg = page.AddComponent<VerticalLayoutGroup>();
+            vlg.spacing = spacing * UI_SCALE;
+            vlg.childAlignment = TextAnchor.UpperCenter;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+            return page;
+        }
+
+        private static Button CreateSettingsTabButton(Transform parent, string label, TMP_FontAsset font, out Image bg, out TextMeshProUGUI tmp)
+        {
+            var go = CreateUIObject("Tab_" + label, parent, Vector2.zero, Vector2.zero, new Vector2(0, 30));
+            bg = go.AddComponent<Image>();
+            bg.color = new Color(1f, 1f, 1f, 0f);
+            var btn = go.AddComponent<Button>();
+            btn.targetGraphic = bg;
+
+            tmp = CreateText(go.transform, label, font, 12, FontStyles.Bold, ColOnSurfaceVariant, tracking: 2);
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.textWrappingMode = TextWrappingModes.NoWrap;
+            var rt = tmp.GetComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+            return btn;
         }
 
         private static void LoadThemeSpritesInto(ThemePalette p, string dir)

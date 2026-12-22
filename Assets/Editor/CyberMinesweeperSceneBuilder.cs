@@ -564,16 +564,18 @@ namespace Minesweeper.Editor
             // Правый слот для бейджей (строго между центральным смайликом и таймером)
             var rightBadgeSlot = CreateUIObject("RightBadgeSlot", headerDeck.transform, new Vector2(0.5f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero);
             var rbsRt = rightBadgeSlot.GetComponent<RectTransform>();
-            rbsRt.offsetMin = new Vector2(42f * UI_SCALE, -24f * UI_SCALE);
-            rbsRt.offsetMax = new Vector2(-172f * UI_SCALE, 24f * UI_SCALE);
-            var hlgRightSlot = rightBadgeSlot.AddComponent<HorizontalLayoutGroup>();
-            hlgRightSlot.spacing = 8 * UI_SCALE;
-            hlgRightSlot.childAlignment = TextAnchor.MiddleCenter;
-            hlgRightSlot.childControlWidth = false;
-            hlgRightSlot.childControlHeight = false;
+            rbsRt.offsetMin = new Vector2(42f * UI_SCALE, -32f * UI_SCALE);
+            rbsRt.offsetMax = new Vector2(-172f * UI_SCALE, 32f * UI_SCALE);
+            var vlgRightSlot = rightBadgeSlot.AddComponent<VerticalLayoutGroup>();
+            vlgRightSlot.spacing = 4 * UI_SCALE;
+            vlgRightSlot.childAlignment = TextAnchor.MiddleCenter;
+            vlgRightSlot.childControlWidth = false;
+            vlgRightSlot.childControlHeight = false;
+            vlgRightSlot.childForceExpandWidth = false;
+            vlgRightSlot.childForceExpandHeight = false;
 
             // Бейдж режима «Спасение» (показывается только при включённом RescueMode)
-            var rescueBadge = CreateUIObject("RescueBadge", rightBadgeSlot.transform, Vector2.zero, Vector2.zero, new Vector2(154, 34));
+            var rescueBadge = CreateUIObject("RescueBadge", rightBadgeSlot.transform, Vector2.zero, Vector2.zero, new Vector2(154, 28));
             var rescueBg = rescueBadge.AddComponent<Image>();
             if (sSlotCounter != null) { rescueBg.sprite = sSlotCounter; rescueBg.type = Image.Type.Sliced; }
             else rescueBg.color = ColSurfaceLowest;
@@ -583,7 +585,7 @@ namespace Minesweeper.Editor
             hlgRescue.childAlignment = TextAnchor.MiddleCenter;
             hlgRescue.childControlWidth = false;
             hlgRescue.childControlHeight = false;
-            var exitIconGo = CreateUIObject("Icon", rescueBadge.transform, Vector2.zero, Vector2.zero, new Vector2(16, 16));
+            var exitIconGo = CreateUIObject("Icon", rescueBadge.transform, Vector2.zero, Vector2.zero, new Vector2(15, 15));
             var exitIconImg = exitIconGo.AddComponent<Image>();
             exitIconImg.sprite = sIconExit;
             exitIconImg.preserveAspect = true;
@@ -591,8 +593,30 @@ namespace Minesweeper.Editor
             var rescueStatusText = CreateText(rescueBadge.transform, "ВЫХОД: СКРЫТ", fontMono, 9, FontStyles.Bold, ColSuccess, tracking: 1);
             rescueStatusText.textWrappingMode = TextWrappingModes.NoWrap;
             rescueStatusText.alignment = TextAlignmentOptions.MidlineLeft;
-            rescueStatusText.GetComponent<RectTransform>().sizeDelta = new Vector2(114 * UI_SCALE, 20 * UI_SCALE);
+            rescueStatusText.GetComponent<RectTransform>().sizeDelta = new Vector2(114 * UI_SCALE, 18 * UI_SCALE);
             rescueBadge.SetActive(false);
+
+            // Бейдж режима «Туман войны» (показывается только при включённом FogOfWar)
+            var fogBadge = CreateUIObject("FogBadge", rightBadgeSlot.transform, Vector2.zero, Vector2.zero, new Vector2(126, 28));
+            var fogBg = fogBadge.AddComponent<Image>();
+            if (sSlotCounter != null) { fogBg.sprite = sSlotCounter; fogBg.type = Image.Type.Sliced; }
+            else fogBg.color = ColSurfaceLowest;
+            var hlgFog = fogBadge.AddComponent<HorizontalLayoutGroup>();
+            hlgFog.padding = Pad(8, 8, 0, 0);
+            hlgFog.spacing = 6 * UI_SCALE;
+            hlgFog.childAlignment = TextAnchor.MiddleCenter;
+            hlgFog.childControlWidth = false;
+            hlgFog.childControlHeight = false;
+            var fogDotGo = CreateUIObject("Dot", fogBadge.transform, Vector2.zero, Vector2.zero, new Vector2(8, 8));
+            var fogDotImg = fogDotGo.AddComponent<Image>();
+            if (sDot != null) fogDotImg.sprite = sDot;
+            fogDotImg.color = new Color(168f / 255f, 85f / 255f, 247f / 255f, 1f);
+            fogDotImg.raycastTarget = false;
+            var fogStatusText = CreateText(fogBadge.transform, "ТУМАН: 6с", fontMono, 9, FontStyles.Bold, new Color(192f / 255f, 132f / 255f, 252f / 255f), tracking: 1);
+            fogStatusText.textWrappingMode = TextWrappingModes.NoWrap;
+            fogStatusText.alignment = TextAlignmentOptions.MidlineLeft;
+            fogStatusText.GetComponent<RectTransform>().sizeDelta = new Vector2(88 * UI_SCALE, 18 * UI_SCALE);
+            fogBadge.SetActive(false);
 
             // LED-отсек таймера (прибит к правому краю)
             var timerBay = CreateUIObject("TimerBay", headerDeck.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(148, 48));
@@ -831,6 +855,8 @@ namespace Minesweeper.Editor
             SetPrivateField(headerStatusView, "_shieldCountText", shieldCountText);
             SetPrivateField(headerStatusView, "_rescueBadge", rescueBadge);
             SetPrivateField(headerStatusView, "_rescueStatusText", rescueStatusText);
+            SetPrivateField(headerStatusView, "_fogBadge", fogBadge);
+            SetPrivateField(headerStatusView, "_fogStatusText", fogStatusText);
             SetPrivateField(headerStatusView, "_toastContainer", toastGo);
             SetPrivateField(headerStatusView, "_toastText", toastText);
             SetPrivateField(headerStatusView, "_toastBg", toastBg);
@@ -1108,14 +1134,14 @@ namespace Minesweeper.Editor
         {
             var modalRoot = CreateUIObject("SettingsModalRoot", parent, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             var backdrop = CreateModalBackdrop("Backdrop", modalRoot.transform, new Color(0.02f, 0.03f, 0.05f, 0.86f));
-            var panel = CreateUIObject("Panel", backdrop.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(790, 784));
+            var panel = CreateUIObject("Panel", backdrop.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(790, 728));
             var pImg = panel.AddComponent<Image>();
             pImg.sprite = sPanel;
             pImg.type = Image.Type.Sliced;
 
             var vlg = panel.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = Pad(26, 26, 20, 20);
-            vlg.spacing = 10 * UI_SCALE;
+            vlg.padding = Pad(26, 26, 16, 16);
+            vlg.spacing = 8 * UI_SCALE;
             vlg.childAlignment = TextAnchor.UpperCenter;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
@@ -1171,9 +1197,9 @@ namespace Minesweeper.Editor
 
             // ---------- Секция: сложность ----------
             var secLabel = CreateSectionLabel(panel.transform, "ВЫБЕРИТЕ СЛОЖНОСТЬ", font);
-            var presetsRow = CreateUIObject("PresetsRow", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 74));
+            var presetsRow = CreateUIObject("PresetsRow", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 66));
             var lePresets = presetsRow.AddComponent<LayoutElement>();
-            lePresets.preferredHeight = 74 * UI_SCALE;
+            lePresets.preferredHeight = 66 * UI_SCALE;
             var hlgPresets = presetsRow.AddComponent<HorizontalLayoutGroup>();
             hlgPresets.spacing = 10 * UI_SCALE;
             hlgPresets.childAlignment = TextAnchor.MiddleLeft;
@@ -1206,9 +1232,9 @@ namespace Minesweeper.Editor
             secRight.textWrappingMode = TextWrappingModes.NoWrap;
             secRight.GetComponent<RectTransform>().sizeDelta = new Vector2(200 * UI_SCALE, 20 * UI_SCALE);
 
-            var customCont = CreateUIObject("CustomContainer", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 132));
+            var customCont = CreateUIObject("CustomContainer", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 114));
             var leCust = customCont.AddComponent<LayoutElement>();
-            leCust.preferredHeight = 132 * UI_SCALE;
+            leCust.preferredHeight = 114 * UI_SCALE;
             var hlgCust = customCont.AddComponent<HorizontalLayoutGroup>();
             hlgCust.spacing = 10 * UI_SCALE;
             hlgCust.childAlignment = TextAnchor.MiddleLeft;
@@ -1221,9 +1247,9 @@ namespace Minesweeper.Editor
             CreateStepperWithSlider(customCont.transform, "Число мин", "99", 10, 432, font, out var txtM, out var btnMMinus, out var btnMPlus, out var sldM, out var minesRangeText);
 
             // ---------- Итоговая карточка ----------
-            var summaryCard = CreateUIObject("SummaryCard", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 48));
+            var summaryCard = CreateUIObject("SummaryCard", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 38));
             var leSum = summaryCard.AddComponent<LayoutElement>();
-            leSum.preferredHeight = 48 * UI_SCALE;
+            leSum.preferredHeight = 38 * UI_SCALE;
             summaryCard.AddComponent<Image>().color = ColSurfaceLowest;
             var hlgSummary = summaryCard.AddComponent<HorizontalLayoutGroup>();
             hlgSummary.padding = Pad(14, 14, 0, 0);
@@ -1247,14 +1273,14 @@ namespace Minesweeper.Editor
             totalCellsText.textWrappingMode = TextWrappingModes.NoWrap;
             totalCellsText.GetComponent<RectTransform>().sizeDelta = new Vector2(330 * UI_SCALE, 20 * UI_SCALE);
 
-            // ---------- Режимы игры и модификаторы (3 симметричные карточки в стиле сетки выше) ----------
-            var modesBox = CreateUIObject("ModeSettingsBox", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 136));
+            // ---------- Режимы игры и модификаторы (сетка 2×2 симметричных карточек) ----------
+            var modesBox = CreateUIObject("ModeSettingsBox", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 188));
             var leModes = modesBox.AddComponent<LayoutElement>();
-            leModes.preferredHeight = 136 * UI_SCALE;
+            leModes.preferredHeight = 188 * UI_SCALE;
             modesBox.AddComponent<Image>().color = ColSurfaceLow;
             var vlgModes = modesBox.AddComponent<VerticalLayoutGroup>();
-            vlgModes.padding = Pad(12, 12, 8, 8);
-            vlgModes.spacing = 7 * UI_SCALE;
+            vlgModes.padding = Pad(12, 12, 7, 7);
+            vlgModes.spacing = 6 * UI_SCALE;
             vlgModes.childControlWidth = true;
             vlgModes.childControlHeight = true;
             vlgModes.childForceExpandWidth = true;
@@ -1265,50 +1291,52 @@ namespace Minesweeper.Editor
             modesTitle.textWrappingMode = TextWrappingModes.NoWrap;
             modesTitle.alignment = TextAlignmentOptions.MidlineLeft;
 
-            var modesCardsRow = CreateUIObject("ModesCardsRow", modesBox.transform, Vector2.zero, Vector2.zero, new Vector2(0, 76));
-            var leMCR = modesCardsRow.AddComponent<LayoutElement>();
-            leMCR.preferredHeight = 76 * UI_SCALE;
-            var hlgMCR = modesCardsRow.AddComponent<HorizontalLayoutGroup>();
-            hlgMCR.spacing = 10 * UI_SCALE;
-            hlgMCR.childAlignment = TextAnchor.MiddleCenter;
-            hlgMCR.childControlWidth = true;
-            hlgMCR.childControlHeight = true;
-            hlgMCR.childForceExpandWidth = true;
-            hlgMCR.childForceExpandHeight = true;
+            // Ряд 1: Система жизней + Бонусы на поле
+            var modesCardsRow1 = CreateUIObject("ModesCardsRow1", modesBox.transform, Vector2.zero, Vector2.zero, new Vector2(0, 62));
+            modesCardsRow1.AddComponent<LayoutElement>().preferredHeight = 62 * UI_SCALE;
+            var hlgMCR1 = modesCardsRow1.AddComponent<HorizontalLayoutGroup>();
+            hlgMCR1.spacing = 10 * UI_SCALE;
+            hlgMCR1.childAlignment = TextAnchor.MiddleCenter;
+            hlgMCR1.childControlWidth = true;
+            hlgMCR1.childControlHeight = true;
+            hlgMCR1.childForceExpandWidth = true;
+            hlgMCR1.childForceExpandHeight = true;
 
             // --- Карточка 1: Система жизней ---
-            var livesCard = CreateModeCard("LivesCard", modesCardsRow.transform);
+            var livesCard = CreateModeCard("LivesCard", modesCardsRow1.transform);
             var livesToggle = CreateCompactToggle(livesCard.transform, "Система жизней", font);
 
-            var livesStepper = CreateUIObject("LivesStepper", livesCard.transform, Vector2.zero, Vector2.zero, new Vector2(0, 26));
+            var livesStepper = CreateUIObject("LivesStepper", livesCard.transform, Vector2.zero, Vector2.zero, new Vector2(0, 24));
             livesStepper.AddComponent<CanvasGroup>();
-            livesStepper.AddComponent<LayoutElement>().preferredHeight = 26 * UI_SCALE;
+            livesStepper.AddComponent<LayoutElement>().preferredHeight = 24 * UI_SCALE;
             var hlgLS = livesStepper.AddComponent<HorizontalLayoutGroup>();
             hlgLS.spacing = 6 * UI_SCALE;
             hlgLS.childAlignment = TextAnchor.MiddleLeft;
             hlgLS.childControlWidth = false;
             hlgLS.childControlHeight = false;
+            hlgLS.childForceExpandWidth = false;
+            hlgLS.childForceExpandHeight = false;
 
             var livesPrefix = CreateText(livesStepper.transform, "Старт:", font, 10, FontStyles.Normal, ColOnSurfaceVariant, tracking: 1);
             livesPrefix.textWrappingMode = TextWrappingModes.NoWrap;
             livesPrefix.alignment = TextAlignmentOptions.MidlineLeft;
-            livesPrefix.GetComponent<RectTransform>().sizeDelta = new Vector2(54 * UI_SCALE, 24 * UI_SCALE);
+            livesPrefix.GetComponent<RectTransform>().sizeDelta = new Vector2(54 * UI_SCALE, 22 * UI_SCALE);
 
-            var livesMinusBtn = CreateActionButton(livesStepper.transform, "-", font, sBtnCyber, 26, 24);
-            var livesCountText = CreateText(livesStepper.transform, "3", font, 13, FontStyles.Bold, ColPrimaryContainer, tracking: 1);
+            var livesMinusBtn = CreateActionButton(livesStepper.transform, "-", font, sBtnCyber, 26, 22);
+            var livesCountText = CreateText(livesStepper.transform, "3", font, 12, FontStyles.Bold, ColPrimaryContainer, tracking: 1);
             livesCountText.alignment = TextAlignmentOptions.Center;
-            livesCountText.GetComponent<RectTransform>().sizeDelta = new Vector2(28 * UI_SCALE, 24 * UI_SCALE);
-            var livesPlusBtn = CreateActionButton(livesStepper.transform, "+", font, sBtnCyber, 26, 24);
+            livesCountText.GetComponent<RectTransform>().sizeDelta = new Vector2(28 * UI_SCALE, 22 * UI_SCALE);
+            var livesPlusBtn = CreateActionButton(livesStepper.transform, "+", font, sBtnCyber, 26, 22);
 
             // --- Карточка 2: Бонусы на поле ---
-            var bonusesCard = CreateModeCard("BonusesCard", modesCardsRow.transform);
+            var bonusesCard = CreateModeCard("BonusesCard", modesCardsRow1.transform);
             var bonusesToggle = CreateCompactToggle(bonusesCard.transform, "Бонусы на поле", font);
 
-            var btnBonusDropdown = CreateActionButton(bonusesCard.transform, "Пул (5/5)", font, sBtnCyber, 196, 26);
+            var btnBonusDropdown = CreateActionButton(bonusesCard.transform, "Пул (5/5)", font, sBtnCyber, 220, 24);
             btnBonusDropdown.gameObject.AddComponent<CanvasGroup>();
             var ddLe = btnBonusDropdown.gameObject.AddComponent<LayoutElement>();
-            ddLe.preferredHeight = 26 * UI_SCALE;
-            ddLe.preferredWidth = 196 * UI_SCALE;
+            ddLe.preferredHeight = 24 * UI_SCALE;
+            ddLe.preferredWidth = 220 * UI_SCALE;
             var bonusDropdownLabel = btnBonusDropdown.GetComponentInChildren<TextMeshProUGUI>();
             if (bonusDropdownLabel != null)
             {
@@ -1330,15 +1358,52 @@ namespace Minesweeper.Editor
                 chImg.raycastTarget = false;
             }
 
+            // Ряд 2: Режим «Спасение» + Туман войны (спринт 3)
+            var modesCardsRow2 = CreateUIObject("ModesCardsRow2", modesBox.transform, Vector2.zero, Vector2.zero, new Vector2(0, 62));
+            modesCardsRow2.AddComponent<LayoutElement>().preferredHeight = 62 * UI_SCALE;
+            var hlgMCR2 = modesCardsRow2.AddComponent<HorizontalLayoutGroup>();
+            hlgMCR2.spacing = 10 * UI_SCALE;
+            hlgMCR2.childAlignment = TextAnchor.MiddleCenter;
+            hlgMCR2.childControlWidth = true;
+            hlgMCR2.childControlHeight = true;
+            hlgMCR2.childForceExpandWidth = true;
+            hlgMCR2.childForceExpandHeight = true;
+
             // --- Карточка 3: Режим «Спасение» ---
-            var rescueCard = CreateModeCard("RescueCard", modesCardsRow.transform);
+            var rescueCard = CreateModeCard("RescueCard", modesCardsRow2.transform);
             var rescueToggle = CreateCompactToggle(rescueCard.transform, "Режим «Спасение»", font);
 
             var rescueHintText = CreateText(rescueCard.transform, "Найди скрытый выход на поле", font, 10, FontStyles.Normal, ColOnSurfaceVariant, tracking: 1);
-            rescueHintText.gameObject.AddComponent<LayoutElement>().preferredHeight = 26 * UI_SCALE;
+            rescueHintText.gameObject.AddComponent<LayoutElement>().preferredHeight = 24 * UI_SCALE;
             rescueHintText.textWrappingMode = TextWrappingModes.NoWrap;
             rescueHintText.overflowMode = TextOverflowModes.Ellipsis;
             rescueHintText.alignment = TextAlignmentOptions.MidlineLeft;
+
+            // --- Карточка 4: Туман войны (спринт 3) ---
+            var fogCard = CreateModeCard("FogOfWarCard", modesCardsRow2.transform);
+            var fogToggle = CreateCompactToggle(fogCard.transform, "Туман войны", font);
+
+            var fogStepper = CreateUIObject("FogStepper", fogCard.transform, Vector2.zero, Vector2.zero, new Vector2(0, 24));
+            fogStepper.AddComponent<CanvasGroup>();
+            fogStepper.AddComponent<LayoutElement>().preferredHeight = 24 * UI_SCALE;
+            var hlgFS = fogStepper.AddComponent<HorizontalLayoutGroup>();
+            hlgFS.spacing = 6 * UI_SCALE;
+            hlgFS.childAlignment = TextAnchor.MiddleLeft;
+            hlgFS.childControlWidth = false;
+            hlgFS.childControlHeight = false;
+            hlgFS.childForceExpandWidth = false;
+            hlgFS.childForceExpandHeight = false;
+
+            var fogPrefix = CreateText(fogStepper.transform, "Затухание:", font, 10, FontStyles.Normal, ColOnSurfaceVariant, tracking: 1);
+            fogPrefix.textWrappingMode = TextWrappingModes.NoWrap;
+            fogPrefix.alignment = TextAlignmentOptions.MidlineLeft;
+            fogPrefix.GetComponent<RectTransform>().sizeDelta = new Vector2(82 * UI_SCALE, 22 * UI_SCALE);
+
+            var fogMinusBtn = CreateActionButton(fogStepper.transform, "-", font, sBtnCyber, 26, 22);
+            var fogSecondsText = CreateText(fogStepper.transform, "6с", font, 12, FontStyles.Bold, new Color(192f / 255f, 132f / 255f, 252f / 255f), tracking: 1);
+            fogSecondsText.alignment = TextAlignmentOptions.Center;
+            fogSecondsText.GetComponent<RectTransform>().sizeDelta = new Vector2(36 * UI_SCALE, 22 * UI_SCALE);
+            var fogPlusBtn = CreateActionButton(fogStepper.transform, "+", font, sBtnCyber, 26, 22);
 
             var modeSummaryText = CreateText(modesBox.transform, "Бонусы выключены", font, 10, FontStyles.Normal, ColOnSurfaceVariant, tracking: 1);
             var leMS = modeSummaryText.gameObject.AddComponent<LayoutElement>();
@@ -1348,13 +1413,13 @@ namespace Minesweeper.Editor
             modeSummaryText.alignment = TextAlignmentOptions.MidlineLeft;
 
             // ---------- Звук ----------
-            var audioBox = CreateUIObject("AudioSettingsBox", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 96));
+            var audioBox = CreateUIObject("AudioSettingsBox", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 82));
             var leAudio = audioBox.AddComponent<LayoutElement>();
-            leAudio.preferredHeight = 96 * UI_SCALE;
+            leAudio.preferredHeight = 82 * UI_SCALE;
             audioBox.AddComponent<Image>().color = ColSurfaceLow;
             var vlgAudio = audioBox.AddComponent<VerticalLayoutGroup>();
-            vlgAudio.padding = Pad(14, 14, 8, 8);
-            vlgAudio.spacing = 8 * UI_SCALE;
+            vlgAudio.padding = Pad(14, 14, 6, 6);
+            vlgAudio.spacing = 6 * UI_SCALE;
             vlgAudio.childControlWidth = true;
             vlgAudio.childControlHeight = true;
             vlgAudio.childForceExpandHeight = false;
@@ -1511,6 +1576,11 @@ namespace Minesweeper.Editor
             SetPrivateField(sm, "_bonusDropdownLabel", bonusDropdownLabel);
             SetPrivateField(sm, "_rescueToggle", rescueToggle);
             SetPrivateField(sm, "_rescueHintText", rescueHintText);
+            SetPrivateField(sm, "_fogToggle", fogToggle);
+            SetPrivateField(sm, "_fogStepperContainer", fogStepper);
+            SetPrivateField(sm, "_fogMinusBtn", fogMinusBtn);
+            SetPrivateField(sm, "_fogPlusBtn", fogPlusBtn);
+            SetPrivateField(sm, "_fogSecondsText", fogSecondsText);
             SetPrivateField(sm, "_modeSummaryText", modeSummaryText);
             SetPrivateField(sm, "_bonusDropdownBlocker", bonusBlocker);
             SetPrivateField(sm, "_bonusDropdownPanel", bonusPopup);
@@ -2393,11 +2463,14 @@ namespace Minesweeper.Editor
 
         private static GameObject CreateModeCard(string name, Transform parent)
         {
-            var card = CreateUIObject(name, parent, Vector2.zero, Vector2.zero, new Vector2(220, 68));
+            var card = CreateUIObject(name, parent, Vector2.zero, Vector2.zero, new Vector2(220, 62));
+            var le = card.AddComponent<LayoutElement>();
+            le.preferredWidth = 0f;
+            le.flexibleWidth = 1f;
             card.AddComponent<Image>().color = ColSurfaceLowest;
             var vlg = card.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = Pad(12, 12, 8, 8);
-            vlg.spacing = 6 * UI_SCALE;
+            vlg.padding = Pad(12, 12, 6, 6);
+            vlg.spacing = 4 * UI_SCALE;
             vlg.childAlignment = TextAnchor.UpperLeft;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
@@ -2417,6 +2490,8 @@ namespace Minesweeper.Editor
             hlg.childAlignment = TextAnchor.MiddleLeft;
             hlg.childControlWidth = false;
             hlg.childControlHeight = false;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
 
             var box = CreateUIObject("Box", go.transform, Vector2.zero, Vector2.zero, new Vector2(18, 18));
             var boxImg = box.AddComponent<Image>();
@@ -2433,7 +2508,7 @@ namespace Minesweeper.Editor
             txt.textWrappingMode = TextWrappingModes.NoWrap;
             txt.overflowMode = TextOverflowModes.Ellipsis;
             txt.alignment = TextAlignmentOptions.MidlineLeft;
-            txt.rectTransform.sizeDelta = new Vector2(174 * UI_SCALE, 20 * UI_SCALE);
+            txt.rectTransform.sizeDelta = new Vector2(240 * UI_SCALE, 20 * UI_SCALE);
             return tgl;
         }
 

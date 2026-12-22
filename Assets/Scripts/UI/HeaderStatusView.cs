@@ -29,6 +29,8 @@ namespace Minesweeper.UI
         [SerializeField] private TextMeshProUGUI _shieldCountText;
         [SerializeField] private GameObject _rescueBadge;
         [SerializeField] private TextMeshProUGUI _rescueStatusText;
+        [SerializeField] private GameObject _fogBadge;
+        [SerializeField] private TextMeshProUGUI _fogStatusText;
 
         [Header("Status Toast")]
         [SerializeField] private GameObject _toastContainer;
@@ -75,6 +77,7 @@ namespace Minesweeper.UI
                 GameController.Instance.OnShieldChanged += UpdateShieldDisplay;
                 GameController.Instance.OnScannerChanged += UpdateScannerDisplay;
                 GameController.Instance.OnCompassActivated += OnCompassActivated;
+                GameController.Instance.OnFogOfWarChanged += UpdateFogBadge;
                 GameController.Instance.OnStatusToast += ShowToast;
                 GameController.Instance.OnBoardReset += OnBoardResetUI;
 
@@ -88,6 +91,9 @@ namespace Minesweeper.UI
                 UpdateShieldDisplay(GameController.Instance.ShieldCharges);
                 UpdateScannerDisplay(GameController.Instance.ScannerCharges, GameController.Instance.IsScannerActive);
                 UpdateRescueBadge();
+                UpdateFogBadge(
+                    GameController.Instance.ActiveOptions != null && GameController.Instance.ActiveOptions.FogOfWarEnabled,
+                    GameController.Instance.ActiveOptions != null ? GameController.Instance.ActiveOptions.ClampedFogFadeSeconds : GameModeOptions.DefaultFogFadeSeconds);
                 UpdateGameStatus(GameController.Instance.Status);
             }
         }
@@ -104,6 +110,7 @@ namespace Minesweeper.UI
                 GameController.Instance.OnShieldChanged -= UpdateShieldDisplay;
                 GameController.Instance.OnScannerChanged -= UpdateScannerDisplay;
                 GameController.Instance.OnCompassActivated -= OnCompassActivated;
+                GameController.Instance.OnFogOfWarChanged -= UpdateFogBadge;
                 GameController.Instance.OnStatusToast -= ShowToast;
                 GameController.Instance.OnBoardReset -= OnBoardResetUI;
             }
@@ -113,6 +120,8 @@ namespace Minesweeper.UI
         {
             if (_toastContainer != null) _toastContainer.SetActive(false);
             UpdateRescueBadge();
+            var opts = GameController.Instance != null ? GameController.Instance.ActiveOptions : null;
+            UpdateFogBadge(opts != null && opts.FogOfWarEnabled, opts != null ? opts.ClampedFogFadeSeconds : GameModeOptions.DefaultFogFadeSeconds);
         }
 
         public void UpdateLivesDisplay(int lives, bool enabled)
@@ -191,6 +200,18 @@ namespace Minesweeper.UI
                 {
                     _rescueStatusText.text = "ВЫХОД: СКРЫТ";
                 }
+            }
+        }
+
+        private void UpdateFogBadge(bool enabled, int fadeSeconds)
+        {
+            if (_fogBadge != null)
+            {
+                _fogBadge.SetActive(enabled);
+            }
+            if (_fogStatusText != null && enabled)
+            {
+                _fogStatusText.text = $"ТУМАН: {fadeSeconds}с";
             }
         }
 
@@ -303,6 +324,8 @@ namespace Minesweeper.UI
             {
                 UpdateScannerDisplay(GameController.Instance.ScannerCharges, GameController.Instance.IsScannerActive);
                 UpdateRescueBadge();
+                var opts = GameController.Instance.ActiveOptions;
+                UpdateFogBadge(opts != null && opts.FogOfWarEnabled, opts != null ? opts.ClampedFogFadeSeconds : GameModeOptions.DefaultFogFadeSeconds);
             }
 
             if (_statusLabel != null && _statusDot != null)

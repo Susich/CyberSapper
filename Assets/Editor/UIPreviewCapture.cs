@@ -161,6 +161,9 @@ namespace Minesweeper.Editor
                 case "help":
                     ShowModal<HelpAboutModal>(m => m.Show(false));
                     break;
+                case "fog":
+                    PopulateBoard(16, 16, previewFog: true);
+                    break;
                 case "novice":
                 case "beginner":
                     PopulateBoard(9, 9);
@@ -228,7 +231,7 @@ namespace Minesweeper.Editor
         }
 
         /// <summary>Заполняет сетку детерминированным полем чисел и флагов, похожим на макет.</summary>
-        private static void PopulateBoard(int width = 16, int height = 16)
+        private static void PopulateBoard(int width = 16, int height = 16, bool previewFog = false)
         {
             var boardView = Object.FindFirstObjectByType<BoardGridView>(FindObjectsInactive.Include);
             if (boardView == null) return;
@@ -242,6 +245,12 @@ namespace Minesweeper.Editor
                 var diff = GameDifficulty.Create(level);
                 headerStatus.UpdateDifficultyDisplay(diff);
                 headerStatus.UpdateMineDisplay(diff.Mines);
+
+                if (previewFog)
+                {
+                    var updateFog = typeof(HeaderStatusView).GetMethod("UpdateFogBadge", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                    updateFog?.Invoke(headerStatus, new object[] { true, GameModeOptions.DefaultFogFadeSeconds });
+                }
             }
 
             var cells = boardView.GetComponentsInChildren<CellView>(true);
@@ -273,6 +282,12 @@ namespace Minesweeper.Editor
                 }
 
                 cell.UpdateVisuals(data);
+                if (previewFog && data.State == CellState.Revealed && data.AdjacentMines > 0)
+                {
+                    // Слева — свежие цифры, справа — постепенно бледнеющие и скрытые.
+                    float alpha = Mathf.Clamp01(1f - (x / (float)Mathf.Max(1, width - 1)) * 1.25f);
+                    cell.ApplyNumberAlpha(alpha);
+                }
             }
         }
     }

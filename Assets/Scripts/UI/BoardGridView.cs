@@ -84,6 +84,30 @@ namespace Minesweeper.UI
             }
         }
 
+        private void Update()
+        {
+            var gc = GameController.Instance;
+            if (gc == null || _cellViews == null || gc.ActiveOptions == null || !gc.ActiveOptions.FogOfWarEnabled)
+                return;
+
+            if (gc.Status != GameStatus.InProgress && gc.Status != GameStatus.Paused)
+                return;
+
+            for (int x = 0; x < _currentWidth; x++)
+            {
+                for (int y = 0; y < _currentHeight; y++)
+                {
+                    var cv = _cellViews[x, y];
+                    if (cv == null) continue;
+                    var data = cv.CurrentData;
+                    if (data != null && data.State == CellState.Revealed && data.AdjacentMines > 0)
+                    {
+                        cv.ApplyNumberAlpha(gc.GetCellNumberAlpha(data));
+                    }
+                }
+            }
+        }
+
         private void OnCompassActivated(CellData exitCell, string directionLabel, int distance)
         {
             if (exitCell == null || _cellViews == null) return;

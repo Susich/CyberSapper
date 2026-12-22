@@ -64,6 +64,11 @@ namespace Minesweeper.UI
         [SerializeField] private TextMeshProUGUI _bonusDropdownLabel;
         [SerializeField] private Toggle _rescueToggle;
         [SerializeField] private TextMeshProUGUI _rescueHintText;
+        [SerializeField] private Toggle _fogToggle;
+        [SerializeField] private GameObject _fogStepperContainer;
+        [SerializeField] private Button _fogMinusBtn;
+        [SerializeField] private Button _fogPlusBtn;
+        [SerializeField] private TextMeshProUGUI _fogSecondsText;
         [SerializeField] private TextMeshProUGUI _modeSummaryText;
 
         [Header("Bonus Pool Dropdown Popup")]
@@ -100,6 +105,8 @@ namespace Minesweeper.UI
         private bool _bonusesEnabled = false;
         private bool _rescueModeEnabled = false;
         private int _enabledBonusesMask = (int)BonusMask.All;
+        private bool _fogOfWarEnabled = false;
+        private int _fogFadeSeconds = GameModeOptions.DefaultFogFadeSeconds;
         private bool _pausedByModal;
 
         private static readonly Color ColorActiveBorder = new Color(0f, 242f / 255f, 254f / 255f, 1f);
@@ -147,6 +154,9 @@ namespace Minesweeper.UI
             if (_livesPlusBtn != null) _livesPlusBtn.onClick.AddListener(() => AdjustStartingLives(1));
             if (_bonusesToggle != null) _bonusesToggle.onValueChanged.AddListener(val => { _bonusesEnabled = val; if (!val) CloseBonusDropdown(); UpdateModeUI(); });
             if (_rescueToggle != null) _rescueToggle.onValueChanged.AddListener(val => { _rescueModeEnabled = val; UpdateModeUI(); });
+            if (_fogToggle != null) _fogToggle.onValueChanged.AddListener(val => { _fogOfWarEnabled = val; UpdateModeUI(); });
+            if (_fogMinusBtn != null) _fogMinusBtn.onClick.AddListener(() => AdjustFogFadeSeconds(-1));
+            if (_fogPlusBtn != null) _fogPlusBtn.onClick.AddListener(() => AdjustFogFadeSeconds(1));
             if (_btnBonusDropdown != null) _btnBonusDropdown.onClick.AddListener(ToggleBonusDropdown);
             if (_btnBonusBlockerClose != null) _btnBonusBlockerClose.onClick.AddListener(CloseBonusDropdown);
             if (_btnBonusDropdownDone != null) _btnBonusDropdownDone.onClick.AddListener(CloseBonusDropdown);
@@ -201,10 +211,16 @@ namespace Minesweeper.UI
                 _bonusesEnabled = GameController.Instance.Settings.BonusesEnabled;
                 _rescueModeEnabled = GameController.Instance.Settings.RescueModeEnabled;
                 _enabledBonusesMask = GameController.Instance.Settings.EnabledBonusesMask;
+                _fogOfWarEnabled = GameController.Instance.Settings.FogOfWarEnabled;
+                _fogFadeSeconds = Mathf.Clamp(
+                    GameController.Instance.Settings.FogFadeSeconds,
+                    GameModeOptions.MinFogFadeSeconds,
+                    GameModeOptions.MaxFogFadeSeconds);
 
                 if (_livesToggle != null) _livesToggle.SetIsOnWithoutNotify(_livesEnabled);
                 if (_bonusesToggle != null) _bonusesToggle.SetIsOnWithoutNotify(_bonusesEnabled);
                 if (_rescueToggle != null) _rescueToggle.SetIsOnWithoutNotify(_rescueModeEnabled);
+                if (_fogToggle != null) _fogToggle.SetIsOnWithoutNotify(_fogOfWarEnabled);
                 SyncBonusCheckboxes();
             }
 
@@ -291,6 +307,12 @@ namespace Minesweeper.UI
             UpdateModeUI();
         }
 
+        private void AdjustFogFadeSeconds(int delta)
+        {
+            _fogFadeSeconds = Mathf.Clamp(_fogFadeSeconds + delta, GameModeOptions.MinFogFadeSeconds, GameModeOptions.MaxFogFadeSeconds);
+            UpdateModeUI();
+        }
+
         private void UpdateModeUI()
         {
             if (_livesCountText != null)
@@ -303,6 +325,18 @@ namespace Minesweeper.UI
             {
                 var cg = _livesStepperContainer.GetComponent<CanvasGroup>();
                 if (cg != null) cg.alpha = _livesEnabled ? 1f : 0.4f;
+            }
+
+            if (_fogSecondsText != null)
+            {
+                _fogSecondsText.text = $"{_fogFadeSeconds}с";
+            }
+            if (_fogMinusBtn != null) _fogMinusBtn.interactable = _fogOfWarEnabled && _fogFadeSeconds > GameModeOptions.MinFogFadeSeconds;
+            if (_fogPlusBtn != null) _fogPlusBtn.interactable = _fogOfWarEnabled && _fogFadeSeconds < GameModeOptions.MaxFogFadeSeconds;
+            if (_fogStepperContainer != null)
+            {
+                var cg = _fogStepperContainer.GetComponent<CanvasGroup>();
+                if (cg != null) cg.alpha = _fogOfWarEnabled ? 1f : 0.4f;
             }
 
             if (_btnBonusDropdown != null)
@@ -348,17 +382,27 @@ namespace Minesweeper.UI
 
             if (_modeSummaryText != null)
             {
+                string bonusSummary;
                 if (!_bonusesEnabled)
                 {
-                    _modeSummaryText.text = "Бонусы выключены";
+                    bonusSummary = "Бонусы выключены";
                 }
                 else if (activeNames.Count == 0)
                 {
-                    _modeSummaryText.text = "Не выбрано ни одного бонуса";
+                    bonusSummary = "Не выбрано ни одного бонуса";
                 }
                 else
                 {
-                    _modeSummaryText.text = "В пуле: " + string.Join(", ", activeNames);
+                    bonusSummary = "В пуле: " + string.Join(", ", activeNames);
+                }
+
+                if (_fogOfWarEnabled)
+                {
+                    _modeSummaryText.text = $"Туман войны: {_fogFadeSeconds}с • {bonusSummary}";
+                }
+                else
+                {
+                    _modeSummaryText.text = bonusSummary;
                 }
             }
         }
@@ -632,7 +676,14 @@ namespace Minesweeper.UI
             CloseBonusDropdown();
             if (GameController.Instance != null)
             {
-                GameController.Instance.ApplyModeSettings(_livesEnabled, _startingLives, _bonusesEnabled, _rescueModeEnabled, _enabledBonusesMask);
+                GameController.Instance.ApplyModeSettings(
+                    _livesEnabled,
+                    _startingLives,
+                    _bonusesEnabled,
+                    _rescueModeEnabled,
+                    _enabledBonusesMask,
+                    _fogOfWarEnabled,
+                    _fogFadeSeconds);
                 GameController.Instance.StartNewGame(_selectedLevel, _customW, _customH, _customM);
             }
             Hide();

@@ -229,6 +229,18 @@ namespace Minesweeper.Editor
             topMenuComp.ActiveTabSprite = sTabActive;
             topMenuComp.InactiveTabSprite = sBtnCyber;
 
+            // 8. Новогодний оверлей и менеджер тем (Кибер / Классический / Мерри кристмас) --
+            var christmasObjects = BuildChristmasDecorations(canvasGo.transform, consoleDeck.transform, modalsLayer.transform);
+            var themeMgr = managersGo.AddComponent<ThemeManager>();
+            themeMgr.CyberPalette = BuildCyberPalette(sPanelDeck, sPanelModal, sPanelDanger, sBtnCyber, sBtnAccent, sBtnDanger,
+                sTabActive, sCardActive, sSlotCounter, sSlotInset, sSlotMini,
+                sCellClosed, sCellHover, sCellPressed, sCellRevealed, sCellExploded,
+                sIconFlag, sIconMine, sIconFalseFlag, sFaceNormal, sFaceAlert, sFaceWin, sFaceDefeat);
+            themeMgr.ClassicPalette = LoadClassicPalette();
+            themeMgr.ChristmasPalette = LoadChristmasPalette();
+            themeMgr.SetChristmasObjects(christmasObjects);
+            themeMgr.AutoBindReferences();
+
             BindAllCustomScriptsInScene();
 
             string scenePath = "Assets/Scenes/CyberMinesweeper.unity";
@@ -1135,14 +1147,14 @@ namespace Minesweeper.Editor
         {
             var modalRoot = CreateUIObject("SettingsModalRoot", parent, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             var backdrop = CreateModalBackdrop("Backdrop", modalRoot.transform, new Color(0.02f, 0.03f, 0.05f, 0.86f));
-            var panel = CreateUIObject("Panel", backdrop.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(790, 728));
+            var panel = CreateUIObject("Panel", backdrop.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(790, 804));
             var pImg = panel.AddComponent<Image>();
             pImg.sprite = sPanel;
             pImg.type = Image.Type.Sliced;
 
             var vlg = panel.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = Pad(26, 26, 16, 16);
-            vlg.spacing = 8 * UI_SCALE;
+            vlg.padding = Pad(26, 26, 14, 14);
+            vlg.spacing = 6 * UI_SCALE;
             vlg.childAlignment = TextAnchor.UpperCenter;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
@@ -1273,6 +1285,28 @@ namespace Minesweeper.Editor
             var totalCellsText = CreateText(summaryCard.transform, "Всего ячеек: 480 • 1-й клик: 100% безопасен", font, 11, FontStyles.Normal, ColOnSurfaceVariant, tracking: 1);
             totalCellsText.textWrappingMode = TextWrappingModes.NoWrap;
             totalCellsText.GetComponent<RectTransform>().sizeDelta = new Vector2(330 * UI_SCALE, 20 * UI_SCALE);
+
+            // ---------- Секция: тема оформления ----------
+            CreateSectionLabel(panel.transform, "ТЕМА ОФОРМЛЕНИЯ", font);
+            var themesRow = CreateUIObject("ThemesRow", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 56));
+            var leThemes = themesRow.AddComponent<LayoutElement>();
+            leThemes.preferredHeight = 56 * UI_SCALE;
+            var hlgThemes = themesRow.AddComponent<HorizontalLayoutGroup>();
+            hlgThemes.spacing = 10 * UI_SCALE;
+            hlgThemes.childAlignment = TextAnchor.MiddleLeft;
+            hlgThemes.childControlWidth = true;
+            hlgThemes.childControlHeight = true;
+            hlgThemes.childForceExpandWidth = true;
+
+            var btnThemeCyber = CreatePresetCard(themesRow.transform, "ПО УМОЛЧАНИЮ", "Кибер", "Неоновый HUD", font, sBtnCyber, out var indThemeCyber);
+            var btnThemeClassic = CreatePresetCard(themesRow.transform, "RETRO 95", "Классический", "Стиль Win 95/XP", font, sBtnCyber, out var indThemeClassic);
+            var btnThemeChristmas = CreatePresetCard(themesRow.transform, "ЗИМА • ИНЕЙ", "Мерри кристмас", "Декор + иней", font, sBtnCyber, out var indThemeChristmas);
+            foreach (var tb in new[] { btnThemeCyber, btnThemeClassic, btnThemeChristmas })
+            {
+                var leT = tb.GetComponent<LayoutElement>();
+                if (leT != null) leT.preferredHeight = 64 * UI_SCALE;
+            }
+            leThemes.preferredHeight = 64 * UI_SCALE;
 
             // ---------- Режимы игры и модификаторы (сетка 2×2 симметричных карточек) ----------
             var modesBox = CreateUIObject("ModeSettingsBox", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 188));
@@ -1596,6 +1630,12 @@ namespace Minesweeper.Editor
             SetPrivateField(sm, "_bonusScannerToggle", tglScanner);
             SetPrivateField(sm, "_bonusExitCompassToggle", tglExitCompass);
             SetPrivateField(sm, "_bonusFreeHintToggle", tglFreeHint);
+            SetPrivateField(sm, "_btnThemeCyber", btnThemeCyber);
+            SetPrivateField(sm, "_btnThemeClassic", btnThemeClassic);
+            SetPrivateField(sm, "_btnThemeChristmas", btnThemeChristmas);
+            SetPrivateField(sm, "_indicatorThemeCyber", indThemeCyber);
+            SetPrivateField(sm, "_indicatorThemeClassic", indThemeClassic);
+            SetPrivateField(sm, "_indicatorThemeChristmas", indThemeChristmas);
             SetPrivateField(sm, "_okButton", btnOk);
             SetPrivateField(sm, "_cancelButton", btnCancel);
             SetPrivateField(sm, "_closeButton", btnClose);
@@ -1965,6 +2005,21 @@ namespace Minesweeper.Editor
                 { "Assets/Sprites/panel_modal.png", new Vector4(24, 24, 24, 24) },
             };
 
+            foreach (var dir in new[] { "Assets/Sprites/Themes/Classic", "Assets/Sprites/Themes/Christmas" })
+            {
+                borders[$"{dir}/panel_deck.png"] = new Vector4(28, 28, 28, 28);
+                borders[$"{dir}/panel_modal.png"] = new Vector4(24, 24, 24, 24);
+                borders[$"{dir}/panel_danger.png"] = new Vector4(24, 24, 24, 24);
+                borders[$"{dir}/button_normal.png"] = new Vector4(16, 16, 16, 16);
+                borders[$"{dir}/button_accent.png"] = new Vector4(16, 16, 16, 16);
+                borders[$"{dir}/button_danger.png"] = new Vector4(16, 16, 16, 16);
+                borders[$"{dir}/tab_active.png"] = new Vector4(16, 16, 16, 16);
+                borders[$"{dir}/card_active.png"] = new Vector4(16, 16, 16, 16);
+                borders[$"{dir}/slot_counter.png"] = new Vector4(16, 16, 16, 16);
+                borders[$"{dir}/slot_inset.png"] = new Vector4(20, 20, 20, 20);
+                borders[$"{dir}/slot_mini.png"] = new Vector4(14, 14, 14, 14);
+            }
+
             foreach (var kv in borders)
             {
                 var importer = AssetImporter.GetAtPath(kv.Key) as TextureImporter;
@@ -2258,9 +2313,12 @@ namespace Minesweeper.Editor
             hlgTR.childForceExpandWidth = false;
             hlgTR.childForceExpandHeight = false;
 
-            var tagTxt = CreateText(topRow.transform, tag, font, 9, FontStyles.Bold, ColOnSurfaceVariant, tracking: 4);
+            var tagTxt = CreateText(topRow.transform, tag, font, 9, FontStyles.Bold, ColOnSurfaceVariant, tracking: 3);
             tagTxt.textWrappingMode = TextWrappingModes.NoWrap;
-            tagTxt.rectTransform.sizeDelta = new Vector2(64 * UI_SCALE, 16 * UI_SCALE);
+            tagTxt.rectTransform.sizeDelta = new Vector2(126 * UI_SCALE, 16 * UI_SCALE);
+            var leTag = tagTxt.gameObject.AddComponent<LayoutElement>();
+            leTag.preferredWidth = 126 * UI_SCALE;
+            leTag.flexibleWidth = 1f;
 
             var trSpacer = CreateUIObject("Spacer", topRow.transform, Vector2.zero, Vector2.zero, new Vector2(0, 0));
             trSpacer.AddComponent<LayoutElement>().flexibleWidth = 1f;
@@ -2487,26 +2545,33 @@ namespace Minesweeper.Editor
 
         private static Toggle CreateCompactToggle(Transform parent, string label, TMP_FontAsset font)
         {
-            var go = CreateUIObject("Toggle_" + label, parent, Vector2.zero, Vector2.zero, new Vector2(200, 22));
-            go.AddComponent<LayoutElement>().preferredHeight = 22 * UI_SCALE;
+            var go = CreateUIObject("Toggle_" + label, parent, Vector2.zero, Vector2.zero, new Vector2(200, 26));
+            go.AddComponent<LayoutElement>().preferredHeight = 26 * UI_SCALE;
 
             var tgl = go.AddComponent<Toggle>();
             var hlg = go.AddComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 8 * UI_SCALE;
+            hlg.spacing = 10 * UI_SCALE;
             hlg.childAlignment = TextAnchor.MiddleLeft;
             hlg.childControlWidth = false;
             hlg.childControlHeight = false;
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = false;
 
-            var box = CreateUIObject("Box", go.transform, Vector2.zero, Vector2.zero, new Vector2(18, 18));
+            var box = CreateUIObject("Box", go.transform, Vector2.zero, Vector2.zero, new Vector2(24, 24));
+            var leBox = box.AddComponent<LayoutElement>();
+            leBox.minWidth = 24 * UI_SCALE; leBox.minHeight = 24 * UI_SCALE;
+            leBox.preferredWidth = 24 * UI_SCALE; leBox.preferredHeight = 24 * UI_SCALE;
             var boxImg = box.AddComponent<Image>();
-            boxImg.color = ColSurfaceHigh;
+            boxImg.color = Hex("#161F2E");
+            var boxOl = box.AddComponent<Outline>();
+            boxOl.effectColor = new Color(ColOutline.r, ColOutline.g, ColOutline.b, 0.9f);
+            boxOl.effectDistance = new Vector2(1.5f, -1.5f);
 
-            var check = CreateUIObject("Check", box.transform, new Vector2(0.18f, 0.18f), new Vector2(0.82f, 0.82f), Vector2.zero, Vector2.zero);
+            var check = CreateUIObject("Check", box.transform, new Vector2(0.08f, 0.08f), new Vector2(0.92f, 0.92f), Vector2.zero, Vector2.zero);
             var checkImg = check.AddComponent<Image>();
             checkImg.sprite = Load<Sprite>("Assets/Sprites/icon_check.png");
             checkImg.color = ColPrimaryContainer;
+            checkImg.preserveAspect = true;
             tgl.graphic = checkImg;
             tgl.targetGraphic = boxImg;
 
@@ -2514,16 +2579,16 @@ namespace Minesweeper.Editor
             txt.textWrappingMode = TextWrappingModes.NoWrap;
             txt.overflowMode = TextOverflowModes.Ellipsis;
             txt.alignment = TextAlignmentOptions.MidlineLeft;
-            txt.rectTransform.sizeDelta = new Vector2(240 * UI_SCALE, 20 * UI_SCALE);
+            txt.rectTransform.sizeDelta = new Vector2(236 * UI_SCALE, 24 * UI_SCALE);
             return tgl;
         }
 
         private static Toggle CreateBonusPoolToggle(Transform parent, string label, Sprite icon, TMP_FontAsset font)
         {
-            var go = CreateUIObject("BonusPool_" + label, parent, Vector2.zero, Vector2.zero, new Vector2(360, 28));
+            var go = CreateUIObject("BonusPool_" + label, parent, Vector2.zero, Vector2.zero, new Vector2(360, 30));
             go.AddComponent<CanvasGroup>();
             var le = go.AddComponent<LayoutElement>();
-            le.preferredHeight = 28 * UI_SCALE;
+            le.preferredHeight = 30 * UI_SCALE;
 
             var tgl = go.AddComponent<Toggle>();
             var hlg = go.AddComponent<HorizontalLayoutGroup>();
@@ -2532,15 +2597,21 @@ namespace Minesweeper.Editor
             hlg.childControlWidth = false;
             hlg.childControlHeight = false;
 
-            var box = CreateUIObject("Box", go.transform, Vector2.zero, Vector2.zero, new Vector2(20, 20));
-            box.AddComponent<LayoutElement>().preferredWidth = 20 * UI_SCALE;
+            var box = CreateUIObject("Box", go.transform, Vector2.zero, Vector2.zero, new Vector2(24, 24));
+            var leBox = box.AddComponent<LayoutElement>();
+            leBox.minWidth = 24 * UI_SCALE; leBox.minHeight = 24 * UI_SCALE;
+            leBox.preferredWidth = 24 * UI_SCALE; leBox.preferredHeight = 24 * UI_SCALE;
             var boxImg = box.AddComponent<Image>();
-            boxImg.color = ColSurfaceHigh;
+            boxImg.color = Hex("#161F2E");
+            var boxOl = box.AddComponent<Outline>();
+            boxOl.effectColor = new Color(ColOutline.r, ColOutline.g, ColOutline.b, 0.9f);
+            boxOl.effectDistance = new Vector2(1.5f, -1.5f);
 
-            var check = CreateUIObject("Check", box.transform, new Vector2(0.2f, 0.2f), new Vector2(0.8f, 0.8f), Vector2.zero, Vector2.zero);
+            var check = CreateUIObject("Check", box.transform, new Vector2(0.08f, 0.08f), new Vector2(0.92f, 0.92f), Vector2.zero, Vector2.zero);
             var checkImg = check.AddComponent<Image>();
             checkImg.sprite = Load<Sprite>("Assets/Sprites/icon_check.png");
             checkImg.color = ColPrimaryContainer;
+            checkImg.preserveAspect = true;
             tgl.graphic = checkImg;
             tgl.targetGraphic = boxImg;
 
@@ -2556,16 +2627,16 @@ namespace Minesweeper.Editor
             var txt = CreateText(go.transform, label, font, 11, FontStyles.Normal, ColOnSurface, tracking: 1);
             txt.textWrappingMode = TextWrappingModes.NoWrap;
             txt.alignment = TextAlignmentOptions.MidlineLeft;
-            txt.rectTransform.sizeDelta = new Vector2(290 * UI_SCALE, 20 * UI_SCALE);
+            txt.rectTransform.sizeDelta = new Vector2(280 * UI_SCALE, 24 * UI_SCALE);
             return tgl;
         }
 
         private static Toggle CreateToggle(Transform parent, string label, TMP_FontAsset font)
         {
-            var go = CreateUIObject("Toggle_" + label, parent, Vector2.zero, Vector2.zero, new Vector2(200, 26));
+            var go = CreateUIObject("Toggle_" + label, parent, Vector2.zero, Vector2.zero, new Vector2(220, 28));
             var le = go.AddComponent<LayoutElement>();
-            le.preferredWidth = 200 * UI_SCALE;
-            le.preferredHeight = 26 * UI_SCALE;
+            le.preferredWidth = 220 * UI_SCALE;
+            le.preferredHeight = 28 * UI_SCALE;
 
             var tgl = go.AddComponent<Toggle>();
             var hlg = go.AddComponent<HorizontalLayoutGroup>();
@@ -2574,22 +2645,27 @@ namespace Minesweeper.Editor
             hlg.childControlWidth = false;
             hlg.childControlHeight = false;
 
-            var box = CreateUIObject("Box", go.transform, Vector2.zero, Vector2.zero, new Vector2(20, 20));
+            var box = CreateUIObject("Box", go.transform, Vector2.zero, Vector2.zero, new Vector2(24, 24));
             var leBox = box.AddComponent<LayoutElement>();
-            leBox.preferredWidth = 20 * UI_SCALE; leBox.preferredHeight = 20 * UI_SCALE;
+            leBox.minWidth = 24 * UI_SCALE; leBox.minHeight = 24 * UI_SCALE;
+            leBox.preferredWidth = 24 * UI_SCALE; leBox.preferredHeight = 24 * UI_SCALE;
             var boxImg = box.AddComponent<Image>();
-            boxImg.color = ColSurfaceHigh;
+            boxImg.color = Hex("#161F2E");
+            var boxOl = box.AddComponent<Outline>();
+            boxOl.effectColor = new Color(ColOutline.r, ColOutline.g, ColOutline.b, 0.9f);
+            boxOl.effectDistance = new Vector2(1.5f, -1.5f);
 
-            var check = CreateUIObject("Check", box.transform, new Vector2(0.2f, 0.2f), new Vector2(0.8f, 0.8f), Vector2.zero, Vector2.zero);
+            var check = CreateUIObject("Check", box.transform, new Vector2(0.08f, 0.08f), new Vector2(0.92f, 0.92f), Vector2.zero, Vector2.zero);
             var checkImg = check.AddComponent<Image>();
             checkImg.sprite = Load<Sprite>("Assets/Sprites/icon_check.png");
             checkImg.color = ColPrimaryContainer;
+            checkImg.preserveAspect = true;
             tgl.graphic = checkImg;
             tgl.targetGraphic = boxImg;
 
             var txt = CreateText(go.transform, label, font, 11, FontStyles.Normal, ColOnSurface, tracking: 2);
             txt.textWrappingMode = TextWrappingModes.NoWrap;
-            txt.rectTransform.sizeDelta = new Vector2(170 * UI_SCALE, 20 * UI_SCALE);
+            txt.rectTransform.sizeDelta = new Vector2(180 * UI_SCALE, 24 * UI_SCALE);
             return tgl;
         }
 
@@ -2609,6 +2685,342 @@ namespace Minesweeper.Editor
             {
                 EditorUtility.SetDirty(uo);
             }
+        }
+
+        private static ThemePalette BuildCyberPalette(
+            Sprite panelDeck, Sprite panelModal, Sprite panelDanger,
+            Sprite btnNormal, Sprite btnAccent, Sprite btnDanger,
+            Sprite tabActive, Sprite cardActive, Sprite slotCounter, Sprite slotInset, Sprite slotMini,
+            Sprite cellClosed, Sprite cellHover, Sprite cellPressed, Sprite cellRevealed, Sprite cellExploded,
+            Sprite flag, Sprite mine, Sprite falseFlag,
+            Sprite faceNormal, Sprite faceAlert, Sprite faceWin, Sprite faceDefeat)
+        {
+            var p = ThemePalette.CreateCyber();
+            p.PanelDeck = panelDeck;
+            p.PanelModal = panelModal;
+            p.PanelDanger = panelDanger;
+            p.ButtonNormal = btnNormal;
+            p.ButtonAccent = btnAccent;
+            p.ButtonDanger = btnDanger;
+            p.TabActive = tabActive;
+            p.CardActive = cardActive;
+            p.SlotCounter = slotCounter;
+            p.SlotInset = slotInset;
+            p.SlotMini = slotMini;
+            p.CellClosed = cellClosed;
+            p.CellHover = cellHover;
+            p.CellPressed = cellPressed;
+            p.CellRevealed = cellRevealed;
+            p.CellExploded = cellExploded;
+            p.IconFlag = flag;
+            p.IconMine = mine;
+            p.IconFalseFlag = falseFlag;
+            p.FaceNormal = faceNormal;
+            p.FaceAlert = faceAlert;
+            p.FaceWin = faceWin;
+            p.FaceDefeat = faceDefeat;
+            return p;
+        }
+
+        private static ThemePalette LoadClassicPalette()
+        {
+            const string dir = "Assets/Sprites/Themes/Classic";
+            var p = ThemePalette.CreateClassic();
+            LoadThemeSpritesInto(p, dir);
+            return p;
+        }
+
+        private static ThemePalette LoadChristmasPalette()
+        {
+            const string dir = "Assets/Sprites/Themes/Christmas";
+            var p = ThemePalette.CreateChristmas();
+            LoadThemeSpritesInto(p, dir);
+            return p;
+        }
+
+        private static void LoadThemeSpritesInto(ThemePalette p, string dir)
+        {
+            p.PanelDeck = Load<Sprite>($"{dir}/panel_deck.png");
+            p.PanelModal = Load<Sprite>($"{dir}/panel_modal.png");
+            p.PanelDanger = Load<Sprite>($"{dir}/panel_danger.png");
+            p.ButtonNormal = Load<Sprite>($"{dir}/button_normal.png");
+            p.ButtonAccent = Load<Sprite>($"{dir}/button_accent.png");
+            p.ButtonDanger = Load<Sprite>($"{dir}/button_danger.png");
+            p.TabActive = Load<Sprite>($"{dir}/tab_active.png");
+            p.CardActive = Load<Sprite>($"{dir}/card_active.png");
+            p.SlotCounter = Load<Sprite>($"{dir}/slot_counter.png");
+            p.SlotInset = Load<Sprite>($"{dir}/slot_inset.png");
+            p.SlotMini = Load<Sprite>($"{dir}/slot_mini.png");
+            p.CellClosed = Load<Sprite>($"{dir}/cell_closed.png");
+            p.CellHover = Load<Sprite>($"{dir}/cell_hover.png");
+            p.CellPressed = Load<Sprite>($"{dir}/cell_pressed.png");
+            p.CellRevealed = Load<Sprite>($"{dir}/cell_revealed.png");
+            p.CellExploded = Load<Sprite>($"{dir}/cell_exploded.png");
+            p.IconFlag = Load<Sprite>($"{dir}/icon_flag.png");
+            p.IconMine = Load<Sprite>($"{dir}/icon_mine.png");
+            p.IconFalseFlag = Load<Sprite>($"{dir}/icon_false_flag.png");
+            p.FaceNormal = Load<Sprite>($"{dir}/face_normal.png");
+            p.FaceAlert = Load<Sprite>($"{dir}/face_alert.png");
+            p.FaceWin = Load<Sprite>($"{dir}/face_win.png");
+            p.FaceDefeat = Load<Sprite>($"{dir}/face_defeat.png");
+        }
+
+        private static GameObject[] BuildChristmasDecorations(Transform canvasRoot, Transform deckTransform, Transform modalsLayer)
+        {
+            const string xdir = "Assets/Sprites/Themes/Christmas";
+            var sFrostCorner = Load<Sprite>($"{xdir}/frost_corner.png");
+            var sFrostEdge = Load<Sprite>($"{xdir}/frost_edge.png");
+            var sSnowCap = Load<Sprite>($"{xdir}/snow_cap.png");
+            var sGarland = Load<Sprite>($"{xdir}/garland_lights.png");
+            var sHolly = Load<Sprite>($"{xdir}/holly_corner.png");
+            var sSnowflake = Load<Sprite>($"{xdir}/snowflake.png");
+            var sFrostVignette = Load<Sprite>($"{xdir}/frost_vignette.png");
+
+            var tracked = new List<GameObject>();
+
+            // 1. Полноэкранный слой со снегопадом (сразу над фоном, под колодой и панелями)
+            var overlayRoot = new GameObject("ChristmasOverlay", typeof(RectTransform));
+            overlayRoot.transform.SetParent(canvasRoot, false);
+            overlayRoot.transform.SetSiblingIndex(1); // Сразу после фона
+            var ovRt = overlayRoot.GetComponent<RectTransform>();
+            ovRt.anchorMin = Vector2.zero;
+            ovRt.anchorMax = Vector2.one;
+            ovRt.offsetMin = Vector2.zero;
+            ovRt.offsetMax = Vector2.zero;
+
+            var snowContainer = new GameObject("SnowLayer", typeof(RectTransform));
+            snowContainer.transform.SetParent(overlayRoot.transform, false);
+            var snowRt = snowContainer.GetComponent<RectTransform>();
+            snowRt.anchorMin = Vector2.zero;
+            snowRt.anchorMax = Vector2.one;
+            snowRt.offsetMin = Vector2.zero;
+            snowRt.offsetMax = Vector2.zero;
+
+            if (sSnowflake != null)
+            {
+                var rng = new System.Random(2026);
+                for (int i = 0; i < 30; i++)
+                {
+                    var flakeGo = new GameObject($"Snowflake_{i}", typeof(RectTransform), typeof(Image));
+                    flakeGo.transform.SetParent(snowContainer.transform, false);
+                    var fRt = flakeGo.GetComponent<RectTransform>();
+                    fRt.anchorMin = new Vector2(0.5f, 0.5f);
+                    fRt.anchorMax = new Vector2(0.5f, 0.5f);
+                    float sz = Mathf.Lerp(10f, 30f, (float)rng.NextDouble());
+                    fRt.sizeDelta = new Vector2(sz, sz);
+                    float fx = Mathf.Lerp(-940f, 940f, (float)rng.NextDouble());
+                    float fy = Mathf.Lerp(-520f, 520f, (float)rng.NextDouble());
+                    fRt.anchoredPosition = new Vector2(fx, fy);
+                    fRt.localRotation = Quaternion.Euler(0f, 0f, (float)rng.NextDouble() * 360f);
+                    var fImg = flakeGo.GetComponent<Image>();
+                    fImg.sprite = sSnowflake;
+                    fImg.raycastTarget = false;
+                    fImg.color = new Color(0.92f, 0.98f, 1f, Mathf.Lerp(0.18f, 0.58f, (float)rng.NextDouble()));
+                }
+            }
+
+            // 2. Поверхностный иней по краям и углам экрана (поверх колоды, под модальными окнами)
+            var frostScreen = new GameObject("ChristmasFrostScreen", typeof(RectTransform));
+            frostScreen.transform.SetParent(canvasRoot, false);
+            frostScreen.transform.SetSiblingIndex(modalsLayer.GetSiblingIndex());
+            var fsRt = frostScreen.GetComponent<RectTransform>();
+            fsRt.anchorMin = Vector2.zero;
+            fsRt.anchorMax = Vector2.one;
+            fsRt.offsetMin = Vector2.zero;
+            fsRt.offsetMax = Vector2.zero;
+
+            // 2b. Слой гирлянд ПОД колодой (на широком поле 30×16 гирлянды уходят за рамку и НИКОГДА не закрывают счётчики!)
+            var garlandBack = new GameObject("ChristmasGarlandBack", typeof(RectTransform));
+            garlandBack.transform.SetParent(canvasRoot, false);
+            garlandBack.transform.SetSiblingIndex(deckTransform != null ? deckTransform.GetSiblingIndex() : 2);
+            var gbRt = garlandBack.GetComponent<RectTransform>();
+            gbRt.anchorMin = Vector2.zero;
+            gbRt.anchorMax = Vector2.one;
+            gbRt.offsetMin = Vector2.zero;
+            gbRt.offsetMax = Vector2.zero;
+
+            if (sFrostVignette != null)
+            {
+                var vigGo = new GameObject("FrostVignette", typeof(RectTransform), typeof(Image));
+                vigGo.transform.SetParent(frostScreen.transform, false);
+                var vRt = vigGo.GetComponent<RectTransform>();
+                vRt.anchorMin = Vector2.zero;
+                vRt.anchorMax = Vector2.one;
+                vRt.offsetMin = Vector2.zero;
+                vRt.offsetMax = Vector2.zero;
+                var vImg = vigGo.GetComponent<Image>();
+                vImg.sprite = sFrostVignette;
+                vImg.color = new Color(1f, 1f, 1f, 0.85f);
+                vImg.raycastTarget = false;
+            }
+
+            var frostCornerImgs = new List<Image>();
+            if (sFrostCorner != null)
+            {
+                // TL, TR, BL, BR — placed on the outer screen edges so they never touch HUD buttons
+                var cornerSpecs = new (string name, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector3 scale)[]
+                {
+                    ("FrostCorner_TL", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -67f), new Vector3(1f, 1f, 1f)),
+                    ("FrostCorner_TR", new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(0f, -67f), new Vector3(-1f, 1f, 1f)),
+                    ("FrostCorner_BL", new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 36f), new Vector3(1f, -1f, 1f)),
+                    ("FrostCorner_BR", new Vector2(1f, 0f), new Vector2(0f, 1f), new Vector2(0f, 36f), new Vector3(-1f, -1f, 1f)),
+                };
+                foreach (var cs in cornerSpecs)
+                {
+                    var cGo = new GameObject(cs.name, typeof(RectTransform), typeof(Image));
+                    cGo.transform.SetParent(frostScreen.transform, false);
+                    var cRt = cGo.GetComponent<RectTransform>();
+                    cRt.anchorMin = cs.anchor;
+                    cRt.anchorMax = cs.anchor;
+                    cRt.pivot = cs.pivot;
+                    cRt.anchoredPosition = cs.pos;
+                    cRt.sizeDelta = new Vector2(280f, 280f);
+                    cRt.localScale = cs.scale;
+                    var cImg = cGo.GetComponent<Image>();
+                    cImg.sprite = sFrostCorner;
+                    cImg.color = new Color(1f, 1f, 1f, 0.88f);
+                    cImg.raycastTarget = false;
+                    frostCornerImgs.Add(cImg);
+                }
+            }
+
+            // 3. Гирлянды (ЗА колодой, чтобы не перекрывать счётчики на широких полях 30×16), тонкие сосульки и остролист
+            var garlandImgs = new List<Image>();
+            if (sFrostEdge != null)
+            {
+                var topFrostGo = new GameObject("TopBarFrostIcicles", typeof(RectTransform), typeof(Image));
+                topFrostGo.transform.SetParent(frostScreen.transform, false);
+                var tfRt = topFrostGo.GetComponent<RectTransform>();
+                tfRt.anchorMin = new Vector2(0f, 1f);
+                tfRt.anchorMax = new Vector2(1f, 1f);
+                tfRt.pivot = new Vector2(0.5f, 1f);
+                tfRt.anchoredPosition = new Vector2(0f, -66f);
+                tfRt.sizeDelta = new Vector2(0f, 18f);
+                var tfImg = topFrostGo.GetComponent<Image>();
+                tfImg.sprite = sFrostEdge;
+                tfImg.color = new Color(1f, 1f, 1f, 0.55f);
+                tfImg.raycastTarget = false;
+            }
+
+            if (sGarland != null)
+            {
+                // Пышные хвойные гирлянды за TacticalDeck вдоль верхних краёв
+                var garSpecs = new (string name, float axMin, float axMax, float yOff, float h)[]
+                {
+                    ("Garland_TopLeft", 0.0f, 0.34f, -65f, 84f),
+                    ("Garland_TopRight", 0.66f, 1.0f, -65f, 84f),
+                };
+                foreach (var gs in garSpecs)
+                {
+                    var garGo = new GameObject(gs.name, typeof(RectTransform), typeof(Image));
+                    garGo.transform.SetParent(garlandBack.transform, false);
+                    var gRt = garGo.GetComponent<RectTransform>();
+                    gRt.anchorMin = new Vector2(gs.axMin, 1f);
+                    gRt.anchorMax = new Vector2(gs.axMax, 1f);
+                    gRt.pivot = new Vector2(0.5f, 1f);
+                    gRt.anchoredPosition = new Vector2(0f, gs.yOff);
+                    gRt.sizeDelta = new Vector2(0f, gs.h);
+                    var gImg = garGo.GetComponent<Image>();
+                    gImg.sprite = sGarland;
+                    gImg.preserveAspect = false;
+                    gImg.raycastTarget = false;
+                    garlandImgs.Add(gImg);
+                }
+            }
+
+            if (sHolly != null && deckTransform != null)
+            {
+                // Ветки остролиста привязаны к TacticalDeck, чтобы следовать за любой шириной поля (9x9, 16x16, 30x16!)
+                var hollySpecs = new (string name, Vector2 anchor, Vector2 pos, float sx, float sy)[]
+                {
+                    ("XmasDecor_HollyBL", new Vector2(0f, 0f), new Vector2(-14f, 10f), 1f, -1f),
+                    ("XmasDecor_HollyBR", new Vector2(1f, 0f), new Vector2(14f, 10f), -1f, -1f),
+                };
+                foreach (var hs in hollySpecs)
+                {
+                    var hGo = new GameObject(hs.name, typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+                    hGo.transform.SetParent(deckTransform, false);
+                    hGo.GetComponent<LayoutElement>().ignoreLayout = true;
+                    var hRt = hGo.GetComponent<RectTransform>();
+                    hRt.anchorMin = hs.anchor;
+                    hRt.anchorMax = hs.anchor;
+                    hRt.pivot = new Vector2(0.5f, 0.5f);
+                    hRt.anchoredPosition = hs.pos;
+                    hRt.sizeDelta = new Vector2(82f, 82f);
+                    hRt.localScale = new Vector3(hs.sx, hs.sy, 1f);
+                    var hImg = hGo.GetComponent<Image>();
+                    hImg.sprite = sHolly;
+                    hImg.raycastTarget = false;
+                    tracked.Add(hGo);
+                }
+            }
+
+            if (sSnowCap != null && deckTransform != null)
+            {
+                // Мягкий сугроб вдоль верхней границы обёртки сетки
+                var gw = deckTransform.Find("GridWrapper");
+                if (gw != null)
+                {
+                    var capGo = new GameObject("XmasDecor_SnowCapGrid", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+                    capGo.transform.SetParent(gw, false);
+                    capGo.GetComponent<LayoutElement>().ignoreLayout = true;
+                    var rt = capGo.GetComponent<RectTransform>();
+                    rt.anchorMin = new Vector2(0f, 1f);
+                    rt.anchorMax = new Vector2(1f, 1f);
+                    rt.pivot = new Vector2(0.5f, 0f);
+                    rt.anchoredPosition = new Vector2(0f, -4f);
+                    rt.sizeDelta = new Vector2(-28f, 22f);
+                    var img = capGo.GetComponent<Image>();
+                    img.sprite = sSnowCap;
+                    img.color = new Color(1f, 1f, 1f, 0.92f);
+                    img.raycastTarget = false;
+                    tracked.Add(capGo);
+                }
+            }
+
+            // 4. Лёгкие уголки инея на всех модальных окнах
+            if (modalsLayer != null && sFrostCorner != null)
+            {
+                foreach (Transform modalRoot in modalsLayer)
+                {
+                    var panel = modalRoot.Find("Backdrop/Panel");
+                    if (panel == null) continue;
+                    foreach (var mc in new[] { ("XmasDecor_FrostTL", new Vector2(0f, 1f), 1f), ("XmasDecor_FrostTR", new Vector2(1f, 1f), -1f) })
+                    {
+                        var fGo = new GameObject(mc.Item1, typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+                        fGo.transform.SetParent(panel, false);
+                        fGo.GetComponent<LayoutElement>().ignoreLayout = true;
+                        var rt = fGo.GetComponent<RectTransform>();
+                        rt.anchorMin = mc.Item2;
+                        rt.anchorMax = mc.Item2;
+                        rt.pivot = new Vector2(0f, 1f);
+                        rt.anchoredPosition = Vector2.zero;
+                        rt.sizeDelta = new Vector2(118f, 118f);
+                        rt.localScale = new Vector3(mc.Item3, 1f, 1f);
+                        var img = fGo.GetComponent<Image>();
+                        img.sprite = sFrostCorner;
+                        img.color = new Color(1f, 1f, 1f, 0.65f);
+                        img.raycastTarget = false;
+                        tracked.Add(fGo);
+                    }
+                }
+            }
+
+            // Аниматор снегопада, мерцания гирлянды и перелива инея
+            var atmo = overlayRoot.AddComponent<ChristmasAtmosphere>();
+            atmo.Configure(snowRt, garlandImgs.ToArray(), frostCornerImgs.ToArray());
+
+            tracked.Add(overlayRoot);
+            tracked.Add(garlandBack);
+            tracked.Add(frostScreen);
+
+            // По умолчанию (Кибер) все новогодние элементы выключены
+            for (int i = 0; i < tracked.Count; i++)
+            {
+                tracked[i].SetActive(false);
+            }
+
+            return tracked.ToArray();
         }
 
         private static void BindAllCustomScriptsInScene()

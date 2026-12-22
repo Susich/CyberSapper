@@ -94,15 +94,18 @@ namespace Minesweeper.UI
                 bool isRecord = gc.CheckHighScoreEligibility();
                 if (_recordStatusText != null)
                 {
+                    var pal = ThemeManager.CurrentPalette;
                     if (hasModifiers)
                     {
                         _recordStatusText.text = "Спецрежим";
-                        _recordStatusText.color = new Color(56f / 255f, 189f / 255f, 248f / 255f);
+                        _recordStatusText.color = pal != null ? pal.SecondaryAccent : new Color(56f / 255f, 189f / 255f, 248f / 255f);
                     }
                     else
                     {
                         _recordStatusText.text = isRecord ? "Новый!" : "—";
-                        _recordStatusText.color = isRecord ? new Color(52f / 255f, 211f / 255f, 153f / 255f) : new Color(148f / 255f, 163f / 255f, 184f / 255f);
+                        _recordStatusText.color = isRecord
+                            ? (pal != null ? pal.StatusVictory : new Color(52f / 255f, 211f / 255f, 153f / 255f))
+                            : (pal != null ? pal.TextSecondary : new Color(148f / 255f, 163f / 255f, 184f / 255f));
                     }
                 }
 

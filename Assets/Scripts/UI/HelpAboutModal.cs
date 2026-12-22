@@ -27,9 +27,20 @@ namespace Minesweeper.UI
         [SerializeField] private Button _exitButton;
 
         private bool _pausedByModal;
+        private bool _showingAbout = false;
 
         private static readonly Color ColorActiveTab = new Color(0f, 242f / 255f, 254f / 255f, 0.25f);
         private static readonly Color ColorInactiveTab = new Color(13f / 255f, 17f / 255f, 26f / 255f, 0.9f);
+
+        private Color ActiveTabCol => ThemeManager.CurrentPalette != null ? ThemeManager.CurrentPalette.TabActiveFallback : ColorActiveTab;
+        private Color InactiveTabCol => ThemeManager.CurrentPalette != null ? ThemeManager.CurrentPalette.TabInactiveFallback : ColorInactiveTab;
+
+        public void ApplyTheme(ThemePalette palette)
+        {
+            if (palette == null) return;
+            if (_tabRulesBg != null) _tabRulesBg.color = _showingAbout ? InactiveTabCol : ActiveTabCol;
+            if (_tabAboutBg != null) _tabAboutBg.color = _showingAbout ? ActiveTabCol : InactiveTabCol;
+        }
 
         private void Awake()
         {
@@ -92,22 +103,24 @@ namespace Minesweeper.UI
 
         public void ShowRules()
         {
+            _showingAbout = false;
             if (_titleText != null) _titleText.text = "ПРАВИЛА ИГРЫ // СПРАВОЧНЫЙ МОДУЛЬ";
             if (_rulesContainer != null) _rulesContainer.SetActive(true);
             if (_aboutContainer != null) _aboutContainer.SetActive(false);
 
-            if (_tabRulesBg != null) _tabRulesBg.color = ColorActiveTab;
-            if (_tabAboutBg != null) _tabAboutBg.color = ColorInactiveTab;
+            if (_tabRulesBg != null) _tabRulesBg.color = ActiveTabCol;
+            if (_tabAboutBg != null) _tabAboutBg.color = InactiveTabCol;
         }
 
         public void ShowAbout()
         {
+            _showingAbout = true;
             if (_titleText != null) _titleText.text = "О ПРОГРАММЕ // ТАКТИЧЕСКИЙ САПЁР HUD";
             if (_rulesContainer != null) _rulesContainer.SetActive(false);
             if (_aboutContainer != null) _aboutContainer.SetActive(true);
 
-            if (_tabRulesBg != null) _tabRulesBg.color = ColorInactiveTab;
-            if (_tabAboutBg != null) _tabAboutBg.color = ColorActiveTab;
+            if (_tabRulesBg != null) _tabRulesBg.color = InactiveTabCol;
+            if (_tabAboutBg != null) _tabAboutBg.color = ActiveTabCol;
         }
     }
 }

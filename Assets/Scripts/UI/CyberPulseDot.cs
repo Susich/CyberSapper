@@ -15,6 +15,15 @@ namespace Minesweeper.UI
 
         private Color _baseColor;
 
+        public void SetBaseColor(Color color)
+        {
+            _baseColor = color;
+            if (_image != null)
+            {
+                _image.color = new Color(color.r, color.g, color.b, _image.color.a);
+            }
+        }
+
         private void Awake()
         {
             if (_image == null) _image = GetComponent<Image>();

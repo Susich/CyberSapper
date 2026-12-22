@@ -65,6 +65,15 @@ namespace Minesweeper.Editor
                     Capture(s, System.IO.Path.Combine(outDir, "preview_" + s + ".png"), buildScene: false);
                 }
             }
+            else if (state == "themes")
+            {
+                var states = new[] { "game", "settings", "classic", "classic_settings", "christmas", "christmas_wide", "christmas_settings" };
+                CyberMinesweeperSceneBuilder.BuildScene();
+                foreach (var s in states)
+                {
+                    Capture(s, System.IO.Path.Combine(outDir, "preview_" + s + ".png"), buildScene: false);
+                }
+            }
             else
             {
                 Capture(state, System.IO.Path.Combine(outDir, "preview_" + state + ".png"));
@@ -96,7 +105,9 @@ namespace Minesweeper.Editor
             var camGo = new GameObject("PreviewCamera", typeof(Camera));
             var cam = camGo.GetComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(11f / 255f, 14f / 255f, 23f / 255f);
+            cam.backgroundColor = ThemeManager.CurrentPalette != null
+                ? ThemeManager.CurrentPalette.Background
+                : new Color(11f / 255f, 14f / 255f, 23f / 255f);
             cam.orthographic = true;
             cam.orthographicSize = 5f;
             camGo.transform.position = new Vector3(0, 0, -10);
@@ -142,33 +153,101 @@ namespace Minesweeper.Editor
             HideModal<LeaderboardsModal>();
             HideModal<VictoryModal>();
             HideModal<DefeatModal>();
+            HideModal<HelpAboutModal>();
 
+            var themeMgr = Object.FindFirstObjectByType<ThemeManager>(FindObjectsInactive.Include);
             switch (state)
             {
+                case "classic":
+                    themeMgr?.ApplyTheme(ThemeType.Classic);
+                    PopulateBoard(16, 16);
+                    break;
+                case "classic_settings":
+                    themeMgr?.ApplyTheme(ThemeType.Classic);
+                    PopulateBoard(16, 16);
+                    ShowModal<SettingsModal>(m =>
+                    {
+                        m.Show();
+                        foreach (var tg in m.GetComponentsInChildren<UnityEngine.UI.Toggle>(true))
+                        {
+                            if (tg.name.Contains("Туман") || tg.name.Contains("Тиканье"))
+                                tg.SetIsOnWithoutNotify(true);
+                        }
+                    });
+                    break;
+                case "classic_leaderboard":
+                    themeMgr?.ApplyTheme(ThemeType.Classic);
+                    ShowModal<LeaderboardsModal>(m => m.Show(DifficultyLevel.Intermediate));
+                    PopulateLeaderboardPreview();
+                    break;
+                case "christmas":
+                    themeMgr?.ApplyTheme(ThemeType.MerryChristmas);
+                    PopulateBoard(16, 16);
+                    break;
+                case "christmas_wide":
+                    themeMgr?.ApplyTheme(ThemeType.MerryChristmas);
+                    PopulateBoard(30, 16);
+                    break;
+                case "christmas_settings":
+                    themeMgr?.ApplyTheme(ThemeType.MerryChristmas);
+                    PopulateBoard(16, 16);
+                    ShowModal<SettingsModal>(m =>
+                    {
+                        m.Show();
+                        var toggles = m.GetComponentsInChildren<UnityEngine.UI.Toggle>(true);
+                        foreach (var tg in toggles)
+                        {
+                            if (tg.name.Contains("Туман") || tg.name.Contains("Тиканье"))
+                                tg.SetIsOnWithoutNotify(true);
+                        }
+                    });
+                    break;
+                case "christmas_victory":
+                    themeMgr?.ApplyTheme(ThemeType.MerryChristmas);
+                    PopulateBoard(16, 16);
+                    ShowModal<VictoryModal>(m => m.Show());
+                    break;
                 case "settings":
-                    ShowModal<SettingsModal>(m => m.Show());
+                    themeMgr?.ApplyTheme(ThemeType.Cyber);
+                    PopulateBoard(16, 16);
+                    ShowModal<SettingsModal>(m =>
+                    {
+                        m.Show();
+                        foreach (var tg in m.GetComponentsInChildren<UnityEngine.UI.Toggle>(true))
+                        {
+                            if (tg.name.Contains("Туман") || tg.name.Contains("Тиканье"))
+                                tg.SetIsOnWithoutNotify(true);
+                        }
+                    });
                     break;
                 case "leaderboard":
+                    themeMgr?.ApplyTheme(ThemeType.Cyber);
                     ShowModal<LeaderboardsModal>(m => m.Show(DifficultyLevel.Intermediate));
                     PopulateLeaderboardPreview();
                     break;
                 case "victory":
+                    themeMgr?.ApplyTheme(ThemeType.Cyber);
                     ShowModal<VictoryModal>(m => m.Show());
                     break;
                 case "defeat":
+                    themeMgr?.ApplyTheme(ThemeType.Cyber);
                     ShowModal<DefeatModal>(m => m.Show());
                     break;
                 case "help":
+                    themeMgr?.ApplyTheme(ThemeType.Cyber);
                     ShowModal<HelpAboutModal>(m => m.Show(false));
                     break;
                 case "fog":
+                    themeMgr?.ApplyTheme(ThemeType.Cyber);
                     PopulateBoard(16, 16, previewFog: true);
                     break;
                 case "novice":
                 case "beginner":
+                    themeMgr?.ApplyTheme(ThemeType.Cyber);
                     PopulateBoard(9, 9);
                     break;
                 default:
+                    themeMgr?.ApplyTheme(ThemeType.Cyber);
                     PopulateBoard(16, 16);
                     break;
             }

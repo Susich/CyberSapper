@@ -54,6 +54,32 @@ namespace Minesweeper.UI
         private static readonly Color ColorVictory = new Color(52f / 255f, 211f / 255f, 153f / 255f);   // #34D399 Изумрудный
         private static readonly Color ColorPaused = new Color(251f / 255f, 191f / 255f, 36f / 255f);    // #FBBF24 Янтарный
 
+        private ThemePalette ActivePalette => ThemeManager.CurrentPalette;
+        private string FlagValueHex => ActivePalette != null && ActivePalette.IsLightTheme ? "#111111" : "#FFFFFF";
+        private Color StatusColorInProgress => ActivePalette != null ? ActivePalette.StatusInProgress : ColorInProgress;
+        private Color StatusColorDefeat => ActivePalette != null ? ActivePalette.StatusDefeat : ColorDefeat;
+        private Color StatusColorVictory => ActivePalette != null ? ActivePalette.StatusVictory : ColorVictory;
+        private Color StatusColorPaused => ActivePalette != null ? ActivePalette.StatusPaused : ColorPaused;
+
+        public void ApplyTheme(ThemePalette palette)
+        {
+            if (palette == null) return;
+            if (_flagsCountText != null && GameController.Instance != null && GameController.Instance.Board != null)
+            {
+                int flags = GameController.Instance.Board.FlagsCount;
+                int total = GameController.Instance.Board.TotalMines;
+                _flagsCountText.text = $"Флаги: <color={FlagValueHex}><b>{flags} / {total}</b></color>";
+            }
+            else if (_flagsCountText != null && _flagsCountText.text.Contains("<color="))
+            {
+                _flagsCountText.text = System.Text.RegularExpressions.Regex.Replace(
+                    _flagsCountText.text, "<color=[^>]+>", $"<color={FlagValueHex}>");
+            }
+
+            if (_toastBg != null) _toastBg.color = palette.ToastBg;
+            UpdateGameStatus(GameController.Instance != null ? GameController.Instance.Status : GameStatus.WaitingForStart);
+        }
+
         private float _pauseButtonChromeWidth = -1f;
 
         private void Awake()
@@ -231,7 +257,7 @@ namespace Minesweeper.UI
             _toastText.color = accentColor;
             if (_toastBg != null)
             {
-                _toastBg.color = new Color(10f / 255f, 14f / 255f, 23f / 255f, 0.92f);
+                _toastBg.color = ActivePalette != null ? ActivePalette.ToastBg : new Color(10f / 255f, 14f / 255f, 23f / 255f, 0.92f);
             }
             _toastContainer.SetActive(true);
 
@@ -270,7 +296,7 @@ namespace Minesweeper.UI
             {
                 int flags = GameController.Instance.Board.FlagsCount;
                 int total = GameController.Instance.Board.TotalMines;
-                _flagsCountText.text = $"Флаги: <color=white><b>{flags} / {total}</b></color>";
+                _flagsCountText.text = $"Флаги: <color={FlagValueHex}><b>{flags} / {total}</b></color>";
             }
         }
 
@@ -294,7 +320,7 @@ namespace Minesweeper.UI
             if (_flagsCountText != null && GameController.Instance != null && GameController.Instance.Board != null)
             {
                 int flags = GameController.Instance.Board.FlagsCount;
-                _flagsCountText.text = $"Флаги: <color=white><b>{flags} / {diff.Mines}</b></color>";
+                _flagsCountText.text = $"Флаги: <color={FlagValueHex}><b>{flags} / {diff.Mines}</b></color>";
             }
         }
 
@@ -330,28 +356,29 @@ namespace Minesweeper.UI
 
             if (_statusLabel != null && _statusDot != null)
             {
+                Color primaryText = ActivePalette != null ? ActivePalette.TextPrimary : Color.white;
                 switch (status)
                 {
                     case GameStatus.WaitingForStart:
                     case GameStatus.InProgress:
-                        _statusDot.color = ColorInProgress;
+                        _statusDot.color = StatusColorInProgress;
                         _statusLabel.text = "В процессе";
-                        _statusLabel.color = Color.white;
+                        _statusLabel.color = primaryText;
                         break;
                     case GameStatus.Paused:
-                        _statusDot.color = ColorPaused;
+                        _statusDot.color = StatusColorPaused;
                         _statusLabel.text = "Пауза";
-                        _statusLabel.color = ColorPaused;
+                        _statusLabel.color = StatusColorPaused;
                         break;
                     case GameStatus.Victory:
-                        _statusDot.color = ColorVictory;
+                        _statusDot.color = StatusColorVictory;
                         _statusLabel.text = "Партия завершена";
-                        _statusLabel.color = Color.white;
+                        _statusLabel.color = primaryText;
                         break;
                     case GameStatus.Defeat:
-                        _statusDot.color = ColorDefeat;
+                        _statusDot.color = StatusColorDefeat;
                         _statusLabel.text = "Детонация";
-                        _statusLabel.color = ColorDefeat;
+                        _statusLabel.color = StatusColorDefeat;
                         break;
                 }
             }

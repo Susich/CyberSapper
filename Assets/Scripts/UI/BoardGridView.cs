@@ -162,6 +162,52 @@ namespace Minesweeper.UI
             FontAsset = font;
         }
 
+        public void ApplyThemePalette(ThemePalette palette)
+        {
+            if (palette == null) return;
+            if (palette.CellClosed != null) ClosedSprite = palette.CellClosed;
+            if (palette.CellHover != null) HoverSprite = palette.CellHover;
+            if (palette.CellPressed != null) PressedSprite = palette.CellPressed;
+            if (palette.CellRevealed != null) RevealedSprite = palette.CellRevealed;
+            if (palette.CellExploded != null) ExplodedSprite = palette.CellExploded;
+            if (palette.IconFlag != null) FlagSprite = palette.IconFlag;
+            if (palette.IconMine != null) MineSprite = palette.IconMine;
+            if (palette.IconFalseFlag != null) FalseFlagSprite = palette.IconFalseFlag;
+
+            if (_cellPrefab != null)
+            {
+                var prefabCv = _cellPrefab.GetComponent<CellView>();
+                if (prefabCv != null)
+                {
+                    prefabCv.ApplyThemeSprites(ClosedSprite, HoverSprite, PressedSprite, RevealedSprite, ExplodedSprite, FlagSprite, MineSprite, FalseFlagSprite);
+                }
+            }
+
+            if (_cellViews != null)
+            {
+                for (int x = 0; x < _currentWidth; x++)
+                {
+                    for (int y = 0; y < _currentHeight; y++)
+                    {
+                        var cv = _cellViews[x, y];
+                        if (cv != null)
+                        {
+                            cv.ApplyThemeSprites(ClosedSprite, HoverSprite, PressedSprite, RevealedSprite, ExplodedSprite, FlagSprite, MineSprite, FalseFlagSprite);
+                        }
+                    }
+                }
+            }
+            else
+            {
+                // Запасной вариант для превью в режиме редактирования, где _cellViews не сохраняется
+                var cells = GetComponentsInChildren<CellView>(true);
+                for (int i = 0; i < cells.Length; i++)
+                {
+                    cells[i]?.ApplyThemeSprites(ClosedSprite, HoverSprite, PressedSprite, RevealedSprite, ExplodedSprite, FlagSprite, MineSprite, FalseFlagSprite);
+                }
+            }
+        }
+
         public void ConfigureBonusSprites(Sprite exit, Sprite heart, Sprite shield, Sprite pulse, Sprite radar, Sprite loupe, Sprite compass, Sprite hint)
         {
             ExitSprite = exit;
@@ -198,7 +244,17 @@ namespace Minesweeper.UI
                 _cellPrefab = CreateCellTemplate();
             }
 
-            // Очистка существующих клеток
+            // Очистка существующих клеток (в том числе в EditMode для предпросмотра)
+            if (_gridContainer != null && _gridContainer.childCount > 0)
+            {
+                for (int i = _gridContainer.childCount - 1; i >= 0; i--)
+                {
+                    var child = _gridContainer.GetChild(i).gameObject;
+                    if (child == _cellPrefab) continue;
+                    if (Application.isPlaying) Destroy(child);
+                    else DestroyImmediate(child);
+                }
+            }
             if (_cellViews != null)
             {
                 for (int x = 0; x < _currentWidth; x++)
@@ -207,7 +263,8 @@ namespace Minesweeper.UI
                     {
                         if (_cellViews[x, y] != null)
                         {
-                            Destroy(_cellViews[x, y].gameObject);
+                            if (Application.isPlaying) Destroy(_cellViews[x, y].gameObject);
+                            else DestroyImmediate(_cellViews[x, y].gameObject);
                         }
                     }
                 }
@@ -229,6 +286,7 @@ namespace Minesweeper.UI
                     cellObj.SetActive(true);
 
                     var cellView = cellObj.GetComponent<CellView>();
+                    cellView.ApplyThemeSprites(ClosedSprite, HoverSprite, PressedSprite, RevealedSprite, ExplodedSprite, FlagSprite, MineSprite, FalseFlagSprite);
                     cellView.ConfigureBonusSprites(ExitSprite, HeartSprite, ShieldSprite, PulseSprite, RadarSprite, LoupeSprite, CompassSprite, HintSprite);
                     cellView.Initialize(x, y, cellSize);
                     _cellViews[x, y] = cellView;

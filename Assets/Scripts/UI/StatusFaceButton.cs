@@ -80,6 +80,15 @@ namespace Minesweeper.UI
             }
         }
 
+        public void ApplyThemeSprites(Sprite normal, Sprite alert, Sprite win, Sprite defeat)
+        {
+            if (normal != null) FaceNormal = normal;
+            if (alert != null) FaceAlert = alert;
+            if (win != null) FaceWin = win;
+            if (defeat != null) FaceDefeat = defeat;
+            UpdateFaceStatus(_currentStatus);
+        }
+
         public void UpdateFaceStatus(GameStatus status)
         {
             _currentStatus = status;

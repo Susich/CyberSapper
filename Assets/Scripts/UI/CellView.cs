@@ -100,6 +100,32 @@ namespace Minesweeper.UI
             UpdateVisuals(new CellData(x, y));
         }
 
+        public void ApplyThemeSprites(Sprite closed, Sprite hover, Sprite pressed, Sprite revealed, Sprite exploded, Sprite flag, Sprite mine, Sprite falseFlag)
+        {
+            if (closed != null) ClosedSprite = closed;
+            if (hover != null) HoverSprite = hover;
+            if (pressed != null) PressedSprite = pressed;
+            if (revealed != null) RevealedSprite = revealed;
+            if (exploded != null) ExplodedSprite = exploded;
+            if (flag != null) FlagSprite = flag;
+            if (mine != null) MineSprite = mine;
+            if (falseFlag != null) FalseFlagSprite = falseFlag;
+
+            if (_currentData != null)
+            {
+                float savedAlpha = (_numberText != null && _numberText.gameObject.activeSelf) ? _numberText.color.a : 1f;
+                UpdateVisuals(_currentData);
+                if (_currentData.State == CellState.Revealed && _currentData.AdjacentMines > 0)
+                {
+                    ApplyNumberAlpha(savedAlpha);
+                }
+            }
+            else if (_bgImage != null && ClosedSprite != null)
+            {
+                _bgImage.sprite = ClosedSprite;
+            }
+        }
+
         public void SetBonusBadgeImage(Image badge)
         {
             _bonusBadgeImage = badge;
@@ -196,7 +222,8 @@ namespace Minesweeper.UI
                     _bgImage.sprite = RevealedSprite;
                     if (data.IsExit)
                     {
-                        _bgImage.color = new Color(16f / 255f, 185f / 255f, 129f / 255f, 0.85f);
+                        var exitPal = ThemeManager.CurrentPalette;
+                        _bgImage.color = exitPal != null ? exitPal.ExitBgColor : new Color(16f / 255f, 185f / 255f, 129f / 255f, 0.85f);
                         if (_iconImage != null && ExitSprite != null)
                         {
                             _iconImage.sprite = ExitSprite;
@@ -290,6 +317,12 @@ namespace Minesweeper.UI
 
         private Color GetNumberColor(int number)
         {
+            var palette = ThemeManager.CurrentPalette;
+            if (palette != null && palette.NumberColors != null && number >= 1 && number <= palette.NumberColors.Length)
+            {
+                return palette.NumberColors[number - 1];
+            }
+
             switch (number)
             {
                 case 1: return Color1;

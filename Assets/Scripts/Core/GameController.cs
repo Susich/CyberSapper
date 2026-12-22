@@ -30,6 +30,9 @@ namespace Minesweeper.Core
         public event Action<CellData, string, int> OnCompassActivated;
         public event Action<string, Color> OnStatusToast;
 
+        // Событие спринта 3 («Туман войны»)
+        public event Action<bool, int> OnFogOfWarChanged;
+
         public GameStatus Status { get; private set; } = GameStatus.WaitingForStart;
         public MinesweeperBoard Board { get; private set; }
         public GameDifficulty CurrentDifficulty { get; private set; }
@@ -296,14 +299,49 @@ namespace Minesweeper.Core
             }
         }
 
-        public void ApplyModeSettings(bool livesEnabled, int startingLives, bool bonusesEnabled, bool rescueModeEnabled, int enabledBonusesMask = (int)BonusMask.All)
+        public void ApplyModeSettings(
+            bool livesEnabled,
+            int startingLives,
+            bool bonusesEnabled,
+            bool rescueModeEnabled,
+            int enabledBonusesMask = (int)BonusMask.All,
+            bool fogOfWarEnabled = false,
+            int fogFadeSeconds = GameModeOptions.DefaultFogFadeSeconds)
         {
             _settings.LivesEnabled = livesEnabled;
             _settings.StartingLives = Mathf.Clamp(startingLives, GameModeOptions.MinStartingLives, GameModeOptions.MaxLives);
             _settings.BonusesEnabled = bonusesEnabled;
             _settings.RescueModeEnabled = rescueModeEnabled;
             _settings.EnabledBonusesMask = enabledBonusesMask;
+            _settings.FogOfWarEnabled = fogOfWarEnabled;
+            _settings.FogFadeSeconds = Mathf.Clamp(fogFadeSeconds, GameModeOptions.MinFogFadeSeconds, GameModeOptions.MaxFogFadeSeconds);
             _saveManager.SaveSettings(_settings);
+        }
+
+        public float GetCellNumberAlpha(CellData data)
+        {
+            if (data == null || data.State != CellState.Revealed || data.AdjacentMines <= 0)
+                return 1f;
+            if (ActiveOptions == null || !ActiveOptions.FogOfWarEnabled)
+                return 1f;
+            if (Status == GameStatus.Victory || Status == GameStatus.Defeat)
+                return 1f;
+            if (data.RevealedAtTime < 0f)
+                return 1f;
+            return ActiveOptions.GetFogAlpha(ElapsedTime - data.RevealedAtTime);
+        }
+
+        private void StampRevealTimes(List<CellData> cells)
+        {
+            if (cells == null) return;
+            for (int i = 0; i < cells.Count; i++)
+            {
+                var c = cells[i];
+                if (c != null && c.State == CellState.Revealed && !c.IsMine && !c.IsExit && c.RevealedAtTime < 0f)
+                {
+                    c.RevealedAtTime = ElapsedTime;
+                }
+            }
         }
 
         public void StartNewGame(DifficultyLevel level, int customW = 9, int customH = 9, int customMines = 10)
@@ -336,7 +374,9 @@ namespace Minesweeper.Core
                 StartingLives = _settings.StartingLives,
                 BonusesEnabled = _settings.BonusesEnabled,
                 RescueModeEnabled = _settings.RescueModeEnabled,
-                EnabledBonusesMask = _settings.EnabledBonusesMask
+                EnabledBonusesMask = _settings.EnabledBonusesMask,
+                FogOfWarEnabled = _settings.FogOfWarEnabled,
+                FogFadeSeconds = _settings.FogFadeSeconds
             };
 
             CurrentLives = ActiveOptions.LivesEnabled ? ActiveOptions.ClampedStartingLives : 1;
@@ -366,6 +406,7 @@ namespace Minesweeper.Core
             OnLivesChanged?.Invoke(CurrentLives, ActiveOptions.LivesEnabled);
             OnShieldChanged?.Invoke(ShieldCharges);
             OnScannerChanged?.Invoke(ScannerCharges, IsScannerActive);
+            OnFogOfWarChanged?.Invoke(ActiveOptions.FogOfWarEnabled, ActiveOptions.ClampedFogFadeSeconds);
             OnGameStatusChanged?.Invoke(Status);
         }
 
@@ -563,6 +604,7 @@ namespace Minesweeper.Core
 
             // Безопасное открытие (и обработка бонусов)
             TotalSafeClicks += result.RevealedCells.Count;
+            StampRevealTimes(result.RevealedCells);
             OnMultipleCellsUpdated?.Invoke(result.RevealedCells);
 
             bool isVictory = result.IsVictory;
@@ -658,6 +700,7 @@ namespace Minesweeper.Core
                         if (areaResult.RevealedCells != null && areaResult.RevealedCells.Count > 0)
                         {
                             TotalSafeClicks += areaResult.RevealedCells.Count;
+                            StampRevealTimes(areaResult.RevealedCells);
                             OnMultipleCellsUpdated?.Invoke(areaResult.RevealedCells);
                         }
                         if (areaResult.ExitFound) exitFound = true;
@@ -826,7 +869,9 @@ namespace Minesweeper.Core
                 StartingLives = session.StartingLives > 0 ? session.StartingLives : 3,
                 BonusesEnabled = session.BonusesEnabled,
                 RescueModeEnabled = session.RescueModeEnabled,
-                EnabledBonusesMask = session.EnabledBonusesMask
+                EnabledBonusesMask = session.EnabledBonusesMask,
+                FogOfWarEnabled = session.FogOfWarEnabled,
+                FogFadeSeconds = session.FogFadeSeconds > 0 ? session.FogFadeSeconds : GameModeOptions.DefaultFogFadeSeconds
             };
             CurrentLives = ActiveOptions.LivesEnabled ? Mathf.Max(1, session.CurrentLives) : 1;
             ShieldCharges = Mathf.Max(0, session.ShieldCharges);
@@ -854,6 +899,7 @@ namespace Minesweeper.Core
             OnLivesChanged?.Invoke(CurrentLives, ActiveOptions.LivesEnabled);
             OnShieldChanged?.Invoke(ShieldCharges);
             OnScannerChanged?.Invoke(ScannerCharges, IsScannerActive);
+            OnFogOfWarChanged?.Invoke(ActiveOptions.FogOfWarEnabled, ActiveOptions.ClampedFogFadeSeconds);
             OnGameStatusChanged?.Invoke(Status);
 
             // Уведомляем UI о восстановленных ячейках

@@ -740,5 +740,72 @@ namespace Minesweeper.Tests
             });
             Assert.AreEqual(0, emptyBoard.TotalBonuses);
         }
+
+        [Test]
+        public void TestFogOfWar_OptionsFlagsClampingAndClone()
+        {
+            var opts = new GameModeOptions();
+            Assert.IsFalse(opts.FogOfWarEnabled);
+            Assert.IsFalse(opts.HasAnyModifier);
+            Assert.AreEqual(GameModeOptions.DefaultFogFadeSeconds, opts.ClampedFogFadeSeconds);
+
+            opts.FogOfWarEnabled = true;
+            opts.FogFadeSeconds = 1; // ниже минимума
+            Assert.IsTrue(opts.HasAnyModifier);
+            Assert.AreEqual(GameModeOptions.MinFogFadeSeconds, opts.ClampedFogFadeSeconds);
+
+            opts.FogFadeSeconds = 99; // выше максимума
+            Assert.AreEqual(GameModeOptions.MaxFogFadeSeconds, opts.ClampedFogFadeSeconds);
+
+            var clone = opts.Clone();
+            Assert.IsTrue(clone.FogOfWarEnabled);
+            Assert.AreEqual(GameModeOptions.MaxFogFadeSeconds, clone.FogFadeSeconds);
+        }
+
+        [Test]
+        public void TestFogOfWar_GetFogAlphaCurve()
+        {
+            var disabled = new GameModeOptions { FogOfWarEnabled = false, FogFadeSeconds = 4 };
+            Assert.AreEqual(1f, disabled.GetFogAlpha(10f));
+
+            var opts = new GameModeOptions { FogOfWarEnabled = true, FogFadeSeconds = 8 };
+            // При отрицательном или нулевом возрасте — полностью видима
+            Assert.AreEqual(1f, opts.GetFogAlpha(-1f));
+            Assert.AreEqual(1f, opts.GetFogAlpha(0f));
+            // Во время фазы удержания (25% от 8с = 2с) — полностью видима
+            Assert.AreEqual(1f, opts.GetFogAlpha(2f), 0.001f);
+            // На середине затухания (5с из [2с..8с]) — ровно 0.5
+            Assert.AreEqual(0.5f, opts.GetFogAlpha(5f), 0.001f);
+            // По истечении времени — полностью скрыта
+            Assert.AreEqual(0f, opts.GetFogAlpha(8f), 0.001f);
+            Assert.AreEqual(0f, opts.GetFogAlpha(20f), 0.001f);
+        }
+
+        [Test]
+        public void TestSavedGameState_RoundTripsFogOfWarFields()
+        {
+            var board = CreateGeneratedBoard(4, 4, (0, 0));
+            board.Reveal(2, 2);
+            board.GetCell(2, 2).RevealedAtTime = 14.25f;
+
+            var opts = new GameModeOptions
+            {
+                FogOfWarEnabled = true,
+                FogFadeSeconds = 9
+            };
+
+            var saved = SavedGameState.Capture(board, DifficultyLevel.Beginner, 18.0f, opts);
+            string json = UnityEngine.JsonUtility.ToJson(saved);
+            var deserialized = UnityEngine.JsonUtility.FromJson<SavedGameState>(json);
+
+            Assert.IsTrue(deserialized.FogOfWarEnabled);
+            Assert.AreEqual(9, deserialized.FogFadeSeconds);
+
+            var restored = new MinesweeperBoard(4, 4, 1);
+            deserialized.RestoreTo(restored);
+
+            Assert.AreEqual(14.25f, restored.GetCell(2, 2).RevealedAtTime, 0.001f);
+            Assert.AreEqual(-1f, restored.GetCell(0, 0).RevealedAtTime, 0.001f);
+        }
     }
 }

@@ -16,6 +16,7 @@ namespace Minesweeper.Storage
         public bool BonusCollected;
         public bool IsExit;
         public bool IsScannedMine;
+        public float RevealedAtTime = -1f;
     }
 
     [Serializable]
@@ -38,6 +39,10 @@ namespace Minesweeper.Storage
         public int EnabledBonusesMask = (int)BonusMask.All;
         public int ShieldCharges;
         public int ScannerCharges;
+
+        // Модификатор «Туман войны» (спринт 3)
+        public bool FogOfWarEnabled;
+        public int FogFadeSeconds = GameModeOptions.DefaultFogFadeSeconds;
 
         public List<SavedCellRecord> Cells = new List<SavedCellRecord>();
 
@@ -66,7 +71,9 @@ namespace Minesweeper.Storage
                 RescueModeEnabled = options != null && options.RescueModeEnabled,
                 EnabledBonusesMask = options != null ? options.EnabledBonusesMask : (int)BonusMask.All,
                 ShieldCharges = shieldCharges,
-                ScannerCharges = scannerCharges
+                ScannerCharges = scannerCharges,
+                FogOfWarEnabled = options != null && options.FogOfWarEnabled,
+                FogFadeSeconds = options != null ? options.ClampedFogFadeSeconds : GameModeOptions.DefaultFogFadeSeconds
             };
 
             for (int x = 0; x < board.Width; x++)
@@ -84,7 +91,8 @@ namespace Minesweeper.Storage
                         Bonus = (int)c.Bonus,
                         BonusCollected = c.BonusCollected,
                         IsExit = c.IsExit,
-                        IsScannedMine = c.IsScannedMine
+                        IsScannedMine = c.IsScannedMine,
+                        RevealedAtTime = c.RevealedAtTime
                     });
                 }
             }
@@ -104,7 +112,8 @@ namespace Minesweeper.Storage
                     Bonus = (BonusType)r.Bonus,
                     BonusCollected = r.BonusCollected,
                     IsExit = r.IsExit,
-                    IsScannedMine = r.IsScannedMine
+                    IsScannedMine = r.IsScannedMine,
+                    RevealedAtTime = r.RevealedAtTime
                 };
                 grid[r.X, r.Y] = c;
             }

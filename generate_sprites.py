@@ -244,8 +244,18 @@ def draw_icon_warning(d, w, h, s):
     d.ellipse([cx - 1.8*s, cy + 7.2*s, cx + 1.8*s, cy + 10.8*s], fill=(255, 255, 255, 255))
 
 def draw_icon_check(d, w, h, s):
-    cx, cy = w // 2, h // 2
-    d.line([(cx - 12*s, cy), (cx - 4*s, cy + 8*s), (cx + 14*s, cy - 10*s)], fill=(0, 242, 254, 255), width=4*s)
+    # Thick pure-white checkmark so ThemeManager tints it cleanly in every theme
+    pts = [
+        (int(w * 0.14), int(h * 0.54)),
+        (int(w * 0.39), int(h * 0.80)),
+        (int(w * 0.86), int(h * 0.22)),
+    ]
+    lw = max(4, int(10 * s))
+    d.line(pts, fill=(255, 255, 255, 255), width=lw, joint="curve")
+    # Rounded endcaps
+    r = lw // 2
+    for px, py in pts:
+        d.ellipse([px - r, py - r, px + r, py + r], fill=(255, 255, 255, 255))
 
 def draw_icon_close(d, w, h, s):
     cx, cy = w // 2, h // 2

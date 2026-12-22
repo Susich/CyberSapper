@@ -43,6 +43,7 @@ namespace Minesweeper.UI
         private bool _isHinted = false;
         private bool _isCompassHighlighted = false;
         private CellData _currentData;
+        private Color _baseNumberColor = Color.white;
         private Coroutine _punchCoroutine;
         private Coroutine _hintCoroutine;
         private Coroutine _compassCoroutine;
@@ -215,8 +216,12 @@ namespace Minesweeper.UI
                     {
                         if (_numberText != null)
                         {
+                            _baseNumberColor = GetNumberColor(data.AdjacentMines);
+                            float alpha = GameController.Instance != null
+                                ? GameController.Instance.GetCellNumberAlpha(data)
+                                : 1f;
                             _numberText.text = data.AdjacentMines.ToString();
-                            _numberText.color = GetNumberColor(data.AdjacentMines);
+                            _numberText.color = new Color(_baseNumberColor.r, _baseNumberColor.g, _baseNumberColor.b, alpha);
                             _numberText.gameObject.SetActive(true);
                         }
                         if (data.Bonus != BonusType.None && _bonusBadgeImage != null)
@@ -265,6 +270,21 @@ namespace Minesweeper.UI
                         _iconImage.gameObject.SetActive(true);
                     }
                     break;
+            }
+        }
+
+        public CellData CurrentData => _currentData;
+
+        public void ApplyNumberAlpha(float alpha)
+        {
+            if (_numberText == null || !_numberText.gameObject.activeSelf) return;
+            if (_currentData == null || _currentData.State != CellState.Revealed || _currentData.AdjacentMines <= 0) return;
+
+            alpha = Mathf.Clamp01(alpha);
+            Color cur = _numberText.color;
+            if (Mathf.Abs(cur.a - alpha) > 0.002f)
+            {
+                _numberText.color = new Color(_baseNumberColor.r, _baseNumberColor.g, _baseNumberColor.b, alpha);
             }
         }
 

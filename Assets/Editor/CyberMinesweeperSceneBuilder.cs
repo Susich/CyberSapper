@@ -69,7 +69,7 @@ namespace Minesweeper.Editor
                 return;
             }
 
-            Debug.Log("Starting Cyber Minesweeper Scene generation (Modern Cyberpunk HUD v2.4 PRO)...");
+            Debug.Log("Starting Cyber Minesweeper Scene generation (CyberSapper HUD v1.0.6)...");
             Directory.CreateDirectory("Assets/Scenes");
 
             EnsureSpriteBorders();
@@ -298,9 +298,9 @@ namespace Minesweeper.Editor
             titleText.textWrappingMode = TextWrappingModes.NoWrap;
             titleText.GetComponent<RectTransform>().sizeDelta = new Vector2(74 * UI_SCALE, 26 * UI_SCALE);
 
-            var badgeGo = CreateUIObject("BadgePro", brandGo.transform, Vector2.zero, Vector2.zero, new Vector2(70, 22));
+            var badgeGo = CreateUIObject("BadgePro", brandGo.transform, Vector2.zero, Vector2.zero, new Vector2(64, 22));
             badgeGo.AddComponent<Image>().color = ColSurfaceHigh;
-            var badgeText = CreateText(badgeGo.transform, "v2.4 PRO", fontMono, 10, FontStyles.Bold, ColOnSurfaceVariant, tracking: 4);
+            var badgeText = CreateText(badgeGo.transform, "v1.0.6", fontMono, 10, FontStyles.Bold, ColOnSurfaceVariant, tracking: 3);
             badgeText.alignment = TextAlignmentOptions.Center;
             badgeText.textWrappingMode = TextWrappingModes.NoWrap;
             var btRt = badgeText.GetComponent<RectTransform>();
@@ -386,7 +386,7 @@ namespace Minesweeper.Editor
             leftRt.sizeDelta = new Vector2(460 * UI_SCALE, 20 * UI_SCALE);
             leftRt.anchoredPosition = new Vector2(28f * UI_SCALE, 0f * UI_SCALE);
 
-            var right = CreateText(bar.transform, "Движок: CyberSweeper 2.4    FPS: 60", fontMono, 11, FontStyles.Bold, ColOnSurfaceVariant, tracking: 3);
+            var right = CreateText(bar.transform, "Движок: CyberSapper 1.0.6    FPS: 60", fontMono, 11, FontStyles.Bold, ColOnSurfaceVariant, tracking: 3);
             right.textWrappingMode = TextWrappingModes.NoWrap;
             right.alignment = TextAlignmentOptions.Right;
             var rightRt = right.GetComponent<RectTransform>();
@@ -400,6 +400,7 @@ namespace Minesweeper.Editor
 
             var statusBar = bar.AddComponent<SystemStatusBar>();
             SetPrivateField(statusBar, "_fpsText", right);
+            SetPrivateField(statusBar, "_engineLabel", "Движок: CyberSapper 1.0.6");
             // Не позволяет ужать окно до нечитаемого размера (см. WindowSizeGuard).
             bar.AddComponent<WindowSizeGuard>();
             return bar;
@@ -1871,8 +1872,8 @@ namespace Minesweeper.Editor
             leRules.preferredHeight = 380 * UI_SCALE;
             leRules.flexibleHeight = 1;
             var vlgRules = rulesCont.AddComponent<VerticalLayoutGroup>();
-            vlgRules.padding = Pad(18, 18, 14, 14);
-            vlgRules.spacing = 8 * UI_SCALE;
+            vlgRules.padding = Pad(18, 18, 12, 12);
+            vlgRules.spacing = 6 * UI_SCALE;
             vlgRules.childControlWidth = true;
             vlgRules.childControlHeight = false;
             rulesCont.AddComponent<Image>().color = ColSurfaceLowest;
@@ -1880,9 +1881,14 @@ namespace Minesweeper.Editor
             CreateBullet(rulesCont.transform, "[ЛКМ] Открытие ячейки: первый клик всегда безопасен (зона 3×3).", font);
             CreateBullet(rulesCont.transform, "[ПКМ] Установка / снятие флажка: защищает ячейку от подрыва.", font);
             CreateBullet(rulesCont.transform, "[СКМ / ЛКМ+ПКМ] Аккорд: быстрое раскрытие соседей вокруг числа.", font);
-            CreateBullet(rulesCont.transform, "[Esc / кнопка «Пауза»] Приостановка таймера с сокрытием поля.", font);
-            CreateBullet(rulesCont.transform, "[Пробел / F2 / клик по смайлику] Быстрый рестарт партии с сохранением сложности.", font);
-            CreateBullet(rulesCont.transform, "Цель: открыть все свободные от мин ячейки за минимальное время.", font, ColPrimaryContainer);
+            CreateBullet(rulesCont.transform, "[H] Подсказка безопасной клетки (штраф +5 с).", font);
+            CreateBullet(rulesCont.transform, "[Q] Лупа / сканер: проверка закрытой клетки (если есть заряд).", font);
+            CreateBullet(rulesCont.transform, "[Esc / «Пауза»] Пауза таймера и остановка тумана войны.", font);
+            CreateBullet(rulesCont.transform, "[Пробел / F2 / смайлик] Быстрый рестарт. [F11] Полный экран.", font);
+            CreateBullet(rulesCont.transform, "Модификаторы (в «Параметрах»):", font, ColPrimaryContainer);
+            CreateBullet(rulesCont.transform, "• Жизни (2–5), Бонусы (до 7 типов) и «Спасение» (поиск выхода).", font);
+            CreateBullet(rulesCont.transform, "• Туман войны: цифры бледнеют за 3–15 с — запоминайте их!", font);
+            CreateBullet(rulesCont.transform, "Цель: открыть все безопасные клетки (мод. — без рекорда).", font, ColPrimaryContainer);
 
             var aboutCont = CreateUIObject("AboutContainer", panel.transform, Vector2.zero, Vector2.zero, new Vector2(0, 380));
             var leAbout = aboutCont.AddComponent<LayoutElement>();

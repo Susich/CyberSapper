@@ -10,7 +10,7 @@ namespace Minesweeper.UI
     {
         [Header("Telemetry")]
         [SerializeField] private TextMeshProUGUI _fpsText;
-        [SerializeField] private string _engineLabel = "Движок: CyberSweeper 2.4";
+        [SerializeField] private string _engineLabel = "Движок: CyberSapper 1.0.6";
 
         private float _fpsTimer = 0f;
         private int _fpsFrameCount = 0;

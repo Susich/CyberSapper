@@ -25,5 +25,8 @@ namespace Minesweeper.Storage
         // Модификатор спринта 3: «Туман войны»
         public bool FogOfWarEnabled = false;
         public int FogFadeSeconds = GameModeOptions.DefaultFogFadeSeconds;
+
+        // Тема оформления интерфейса
+        public ThemeType Theme = ThemeType.Cyber;
     }
 }

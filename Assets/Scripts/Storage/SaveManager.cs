@@ -39,6 +39,10 @@ namespace Minesweeper.Storage
                         {
                             data.EnabledBonusesMask = (int)Minesweeper.Core.BonusMask.All;
                         }
+                        if (!json.Contains("\"Theme\"") || !Enum.IsDefined(typeof(Minesweeper.Core.ThemeType), data.Theme))
+                        {
+                            data.Theme = Minesweeper.Core.ThemeType.Cyber;
+                        }
                         return data;
                     }
                 }

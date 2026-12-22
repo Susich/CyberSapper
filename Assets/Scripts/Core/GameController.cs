@@ -33,7 +33,11 @@ namespace Minesweeper.Core
         // Событие спринта 3 («Туман войны»)
         public event Action<bool, int> OnFogOfWarChanged;
 
+        // Событие смены темы оформления
+        public event Action<ThemeType> OnThemeChanged;
+
         public GameStatus Status { get; private set; } = GameStatus.WaitingForStart;
+        public ThemeType CurrentTheme => _settings != null ? _settings.Theme : ThemeType.Cyber;
         public MinesweeperBoard Board { get; private set; }
         public GameDifficulty CurrentDifficulty { get; private set; }
         public GameModeOptions ActiveOptions { get; private set; } = new GameModeOptions();
@@ -89,6 +93,7 @@ namespace Minesweeper.Core
             }
 
             // Проверяем сохранённую незавершённую сессию (FR-037)
+            OnThemeChanged?.Invoke(CurrentTheme);
             var savedSession = _saveManager.LoadSession();
             if (savedSession != null && savedSession.Cells != null && savedSession.Cells.Count > 0)
             {
@@ -297,6 +302,20 @@ namespace Minesweeper.Core
             {
                 AudioManager.Instance.Play(SoundType.Hint);
             }
+        }
+
+        public void SetTheme(ThemeType theme)
+        {
+            if (_settings == null) _settings = new GameSettingsData();
+            if (_settings.Theme == theme) return;
+            _settings.Theme = theme;
+            _saveManager?.SaveSettings(_settings);
+            OnThemeChanged?.Invoke(theme);
+        }
+
+        public void PreviewTheme(ThemeType theme)
+        {
+            OnThemeChanged?.Invoke(theme);
         }
 
         public void ApplyModeSettings(
